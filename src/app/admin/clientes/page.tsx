@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight, Plus, Users } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ClientForm } from "@/components/ClientForm";
+import { ImportClientsModal } from "@/components/ImportClientsModal";
 import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, Select, cx } from "@/components/ui/primitives";
 import { orderTotals } from "@/lib/services/pricing";
 import { useDb } from "@/lib/store/StoreProvider";
@@ -20,6 +21,7 @@ function ClientsPage() {
   const [list, setList] = useState("");
   const [state, setState] = useState("activos");
   const [formOpen, setFormOpen] = useState(sp.get("nuevo") === "1");
+  const [importing, setImporting] = useState(false);
 
   const rows = useMemo(() => {
     const t = norm(q);
@@ -43,11 +45,17 @@ function ClientsPage() {
         title="Clientes"
         description={`${db.clients.filter((c) => c.active).length} activos de ${db.clients.length}`}
         actions={
-          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setFormOpen(true)}>
-            Nuevo cliente
-          </Button>
+          <>
+            <Button icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => setImporting(true)}>
+              Importar / exportar
+            </Button>
+            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setFormOpen(true)}>
+              Nuevo cliente
+            </Button>
+          </>
         }
       />
+      {importing && <ImportClientsModal onClose={() => setImporting(false)} />}
       <Card padded={false}>
         <div className="grid gap-3 border-b border-line-2 p-4 sm:grid-cols-[1fr_220px_160px]">
           <SearchInput value={q} onChange={setQ} placeholder="Buscar por nombre, contacto, localidad o CUIT" />

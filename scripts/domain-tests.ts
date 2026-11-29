@@ -11,6 +11,7 @@ import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, orderSummaryText, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
+import { CLIENT_CSV_COLUMNS, applyClientImport, clientsCsvRows, planClientImport } from "../src/lib/services/clientImporter.ts";
 import { isDeliveryOverdue, nextDelivery, saveZone } from "../src/lib/services/delivery.ts";
 import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
@@ -311,6 +312,17 @@ console.log("Empezar de cero");
   ok(e.products.length === 0 && e.clients.length === 0 && e.orders.length === 0 && e.settings.businessName === "Mi Distribuidora", "base vacía conserva los datos de la distribuidora");
   const r = applyImport(e, "Código;Nombre;Categoría;Precio\nA-1;Arroz;Almacén;1900\nB-1;Agua;Bebidas;900");
   ok(r.created === 2 && e.categories.length === 2, "en una base vacía se puede importar el catálogo directo");
+}
+console.log("Importación de clientes (CSV)");
+{
+  const d11 = createSeedDatabase();
+  const csv = "Nombre;Teléfono;Dirección;Localidad;Lista;Límite\nKiosco 24;11 5555-0102;Belgrano 512;Morón;Mayorista;50000\nAlmacén Nuevo;11 4444-1234;Mitre 100;Haedo;;\nSin datos;;;;;\nKiosco Sol;11 4444-9999;Rivadavia 1;Morón;Inexistente;";
+  ok(planClientImport(d11, csv).rows.map((r) => r.action).join(",") === "actualizar,crear,error,error", "plan de clientes: actualiza, crea y marca errores");
+  const r = applyClientImport(d11, csv);
+  const k = d11.clients.find((c) => c.id === "cli_kiosco24")!;
+  ok(r.created === 1 && r.updated === 1 && k.priceListId === "pl_may" && k.creditLimit === 50000, "actualiza lista y límite del cliente existente");
+  const rt = planClientImport(d11, toCSV([...CLIENT_CSV_COLUMNS], clientsCsvRows(d11)).slice(1));
+  ok(rt.rows.every((x) => x.action === "actualizar" && x.changes.length === 0), "exportar e importar clientes sin cambios no modifica nada");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 
