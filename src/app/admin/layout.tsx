@@ -18,11 +18,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { cx } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/Toast";
 import { useDb } from "@/lib/store/StoreProvider";
 import { stockLevel } from "@/lib/services/inventory";
+import { orderCode } from "@/lib/utils/format";
 
 const NAV: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; badge?: "orders" | "stock"; group?: string }[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -106,7 +108,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const db = useDb();
+  const toast = useToast();
   useEffect(() => setOpen(false), [pathname]);
+
+  // Aviso cuando entra un pedido por el portal (llega sincronizado desde otra pestaña o ventana).
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(db.orders.map((o) => o.id));
+    if (known.current) {
+      for (const o of db.orders) {
+        if (!known.current.has(o.id) && o.channel === "portal") {
+          const name = db.clients.find((c) => c.id === o.clientId)?.name ?? "un comercio";
+          toast.info(`Nuevo pedido de ${name} por el portal (${orderCode(o.number)})`);
+        }
+      }
+    }
+    known.current = ids;
+  }, [db.orders, db.clients, toast]);
+
   return (
     <div className="min-h-screen bg-surface-2">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">

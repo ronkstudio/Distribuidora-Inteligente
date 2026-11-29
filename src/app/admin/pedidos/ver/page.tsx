@@ -51,7 +51,7 @@ import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
 import { orderWarnings } from "@/lib/services/validation";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
-import { clientHref } from "@/lib/routes";
+import { clientHref, orderHref } from "@/lib/routes";
 
 const STOCK_STATE: Record<string, { label: string; tone: "slate" | "violet" | "green" }> = {
   none: { label: "Sin reserva de stock", tone: "slate" },
@@ -172,9 +172,22 @@ function OrderDetail() {
   return (
     <>
       <div className="mb-5">
-        <Link href="/admin/pedidos" className="mb-3 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
-          <ArrowLeft className="h-3.5 w-3.5" /> Pedidos
-        </Link>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <Link href="/admin/pedidos" className="inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
+            <ArrowLeft className="h-3.5 w-3.5" /> Pedidos
+          </Link>
+          {(() => {
+            // Revisión en cadena: el próximo pedido sin revisar (el más antiguo primero).
+            const pending = db.orders
+              .filter((o) => o.id !== order.id && (o.status === "recibido" || o.status === "pendiente_revision"))
+              .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+            return pending.length ? (
+              <Link href={orderHref(pending[0].id)} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">
+                Siguiente sin revisar ({pending.length}) <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : null;
+          })()}
+        </div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
