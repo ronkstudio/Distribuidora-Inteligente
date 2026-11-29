@@ -170,8 +170,9 @@ export function planImport(db: Database, text: string): { rows: ImportRow[]; mis
     };
     if (!input.name) errors.push("Falta el nombre");
     if (!errors.length) {
-      const probe = { ...input, categoryId: newCategory ? db.categories[0]?.id ?? "" : input.categoryId };
-      const v = validateProduct(db, probe, existing?.id);
+      // La categoría nueva se crea al importar: no cuenta como error de validación.
+      const v = validateProduct(db, input, existing?.id);
+      if (newCategory) delete v.categoryId;
       errors.push(...Object.values(v));
     }
 

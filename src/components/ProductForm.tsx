@@ -3,7 +3,7 @@
 import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Product } from "@/lib/domain/types";
-import { createProduct, newPresentation, updateProduct, validateProduct, type ProductInput } from "@/lib/services/catalog";
+import { addCategory, createProduct, newPresentation, updateProduct, validateProduct, type ProductInput } from "@/lib/services/catalog";
 import { useStore } from "@/lib/store/StoreProvider";
 import { resizeImage } from "@/lib/utils/files";
 import { fmtMoney } from "@/lib/utils/format";
@@ -53,6 +53,8 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
       : emptyInput(db.categories[0]?.id ?? ""),
   );
   const [kw, setKw] = useState((product?.keywords ?? []).join(", "));
+  // Sin categorías (base nueva): se pide crear una en el mismo formulario.
+  const [newCat, setNewCat] = useState<string | null>(db.categories.length ? null : "");
   const [touched, setTouched] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const errs = validateProduct(db, { ...v, keywords: [] }, product?.id);
@@ -120,13 +122,38 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
             <Input value={v.brand} onChange={(e) => set("brand", e.target.value)} />
           </Field>
           <Field label="Categoría" required error={err("categoryId")}>
-            <Select value={v.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
-              {db.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            {newCat !== null ? (
+              <div className="flex gap-2">
+                <Input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Ej.: Almacén" autoFocus />
+                <Button
+                  size="sm"
+                  className="!h-9"
+                  onClick={() => {
+                    const c = mutate((d) => addCategory(d, newCat), "Categoría creada");
+                    if (c) {
+                      set("categoryId", c.id);
+                      setNewCat(null);
+                    }
+                  }}
+                >
+                  Crear
+                </Button>
+                {db.categories.length > 0 && (
+                  <Button size="sm" variant="ghost" className="!h-9" onClick={() => setNewCat(null)}>
+                    Cancelar
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <Select value={v.categoryId} onChange={(e) => (e.target.value === "__nueva__" ? setNewCat("") : set("categoryId", e.target.value))}>
+                {db.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value="__nueva__">+ Nueva categoría…</option>
+              </Select>
+            )}
           </Field>
           <Field label="Contenido / medida" hint="Ej.: 900 ml, 1 kg, 2,25 L">
             <Input value={v.size} onChange={(e) => set("size", e.target.value)} />

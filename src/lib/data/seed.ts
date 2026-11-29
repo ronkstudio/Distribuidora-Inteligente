@@ -283,3 +283,26 @@ export function createSeedDatabase(now = new Date()): Database {
   db.movements.sort((a, b) => b.at.localeCompare(a.at));
   return db;
 }
+
+/**
+ * Base vacía para empezar con los datos propios (prueba real):
+ * conserva el nombre y los datos de contacto de la distribuidora, una lista de
+ * precios general y las unidades; sin productos, clientes, pedidos ni zonas.
+ */
+export function createEmptyDatabase(keep: Pick<Database["settings"], "businessName" | "address" | "phone" | "email" | "contactName" | "whatsapp" | "logo">): Database {
+  const base = createSeedDatabase();
+  const at = new Date().toISOString();
+  return {
+    ...base,
+    settings: { ...base.settings, ...keep, delivery: { zones: [], cutoffHour: 18 }, orders: { ...base.settings.orders, nextOrderNumber: 1 } },
+    categories: [],
+    products: [],
+    priceLists: [{ id: "pl_general", name: "Lista general", kind: "mayorista", description: "Precio base de cada producto", adjustmentPct: 0, prices: {}, createdAt: at }],
+    priceChanges: [],
+    clients: [],
+    orders: [],
+    movements: [],
+    payments: [],
+    audit: [{ id: "aud_inicio", at, entity: "sistema", action: "alta", description: "Se empezó de cero: datos de ejemplo eliminados" }],
+  };
+}

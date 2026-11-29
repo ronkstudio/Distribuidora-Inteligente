@@ -50,7 +50,7 @@ export default function PortalAccess() {
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>Acceso de demostración: no hay contraseña ni autenticación real. Cada comercio ve solo su catálogo, sus precios y sus pedidos.</p>
         </div>
-        <ul className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
+        <ul className={`mt-4 overflow-hidden rounded-xl border border-line bg-surface${clients.length ? "" : " hidden"}`}>
           {clients.map((c) => (
             <li key={c.id} className="border-b border-line-2 last:border-0">
               <Link href={portalHref(c.id)} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
@@ -68,9 +68,13 @@ export default function PortalAccess() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-center text-[12px] text-ink-3">
-          Cada comercio también tiene su enlace directo (por ejemplo <span className="font-mono">{portalHref(clients[0]?.id ?? "")}</span>), que la distribuidora puede compartir.
-        </p>
+        {clients.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-6 text-center text-sm text-ink-3">Todavía no hay comercios cargados. La distribuidora los agrega desde el panel, en Clientes.</p>
+        ) : (
+          <p className="mt-4 text-center text-[12px] text-ink-3">
+            Cada comercio también tiene su enlace directo (por ejemplo <span className="font-mono">{portalHref(clients[0].id)}</span>), que la distribuidora puede compartir.
+          </p>
+        )}
       </div>
     </main>
   );

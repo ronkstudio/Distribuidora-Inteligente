@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { DeliveryZonesCard } from "@/components/DeliveryZonesCard";
 import { Logo } from "@/components/Logo";
@@ -10,6 +10,7 @@ import type { Settings } from "@/lib/domain/types";
 import { logAudit } from "@/lib/services/audit";
 import { addCategory, deleteCategory, renameCategory } from "@/lib/services/catalog";
 import { parseBackup } from "@/lib/data/repository";
+import { createEmptyDatabase } from "@/lib/data/seed";
 import { useStore } from "@/lib/store/StoreProvider";
 import { resizeImage } from "@/lib/utils/files";
 
@@ -313,6 +314,25 @@ export default function SettingsPage() {
                   e.target.value = "";
                 }}
               />
+              <Button
+                icon={<Sparkles className="h-4 w-4" />}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "Empezar con mis datos",
+                    message:
+                      "Se borran los productos, clientes, pedidos, cobros y zonas de ejemplo de este navegador. Se conservan el nombre y los datos de contacto de la distribuidora. Después podés importar tu catálogo desde una planilla. Exportá un respaldo antes si querés conservar algo.",
+                    confirmLabel: "Empezar de cero",
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  const s = db.settings;
+                  restore(createEmptyDatabase({ businessName: s.businessName, address: s.address, phone: s.phone, email: s.email, contactName: s.contactName, whatsapp: s.whatsapp, logo: s.logo }));
+                  // Al Dashboard, que muestra los primeros pasos.
+                  location.href = location.pathname.replace(/configuracion\/?$/, "");
+                }}
+              >
+                Empezar con mis datos
+              </Button>
               <Button
                 variant="danger"
                 icon={<RotateCcw className="h-4 w-4" />}

@@ -2,7 +2,7 @@
  * Pruebas de la lógica de negocio (sin navegador).
  * Ejecutar: npm run test:domain
  */
-import { createSeedDatabase } from "../src/lib/data/seed.ts";
+import { createEmptyDatabase, createSeedDatabase } from "../src/lib/data/seed.ts";
 import { available } from "../src/lib/services/inventory.ts";
 import { cancelByClient, changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from "../src/lib/services/orders.ts";
 import { parseOrderText } from "../src/lib/services/parser.ts";
@@ -304,6 +304,13 @@ console.log("Cancelación desde el portal");
   ok(e1 && e2, "no puede cancelar pedidos de otro comercio ni ya confirmados");
   cancelByClient(d10, "cli_kiosco24", mine.id);
   ok(mine.status === "cancelado" && mine.history.some((h) => h.actor.startsWith("Portal")), "cancela su pedido sin confirmar y queda registrado");
+}
+console.log("Empezar de cero");
+{
+  const e = createEmptyDatabase({ businessName: "Mi Distribuidora", address: "", phone: "11 1111-1111", email: "", contactName: "Ana", whatsapp: "" });
+  ok(e.products.length === 0 && e.clients.length === 0 && e.orders.length === 0 && e.settings.businessName === "Mi Distribuidora", "base vacía conserva los datos de la distribuidora");
+  const r = applyImport(e, "Código;Nombre;Categoría;Precio\nA-1;Arroz;Almacén;1900\nB-1;Agua;Bebidas;900");
+  ok(r.created === 2 && e.categories.length === 2, "en una base vacía se puede importar el catálogo directo");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

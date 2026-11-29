@@ -143,7 +143,20 @@ function ProductsPage() {
           </Select>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={<Package className="h-5 w-5" />} title="No hay productos" description="Cambiá los filtros o creá un producto nuevo." />
+          db.products.length === 0 ? (
+            <EmptyState
+              icon={<Package className="h-5 w-5" />}
+              title="Todavía no cargaste productos"
+              description="Importá tu catálogo desde una planilla de Excel (lo más rápido) o cargalos de a uno."
+              action={
+                <Button variant="primary" icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => setImporting(true)}>
+                  Importar desde planilla
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState icon={<Package className="h-5 w-5" />} title="No hay productos con esos filtros" description="Cambiá los filtros o creá un producto nuevo." />
+          )
         ) : (
           <>
             <div className="hidden overflow-x-auto lg:block">
@@ -182,7 +195,7 @@ function ProductsPage() {
                       {showCost && (
                         <td className="tabular px-3 py-2.5 text-right text-ink-3">
                           {fmtMoney(p.cost)}
-                          {p.price > 0 && (
+                          {p.price > 0 && p.cost > 0 && (
                             <span className={cx("block text-[11px]", (p.price - p.cost) / p.price < 0.1 ? "font-medium text-bad" : "text-ink-4")}>margen {Math.round(((p.price - p.cost) / p.price) * 100)} %</span>
                           )}
                         </td>

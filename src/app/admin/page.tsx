@@ -23,6 +23,7 @@ import { useMemo, useState } from "react";
 import { ActivityChart } from "@/components/ActivityChart";
 import { ReorderCard } from "@/components/ReorderCard";
 import { NextRouteCard } from "@/components/NextRouteCard";
+import { OnboardingCard } from "@/components/OnboardingCard";
 import { StatusBadge } from "@/components/domain";
 import { Card, CardHeader, LinkButton, PageHeader, Stat } from "@/components/ui/primitives";
 import { useDb } from "@/lib/store/StoreProvider";
@@ -86,6 +87,7 @@ export default function Dashboard() {
         }
       />
 
+      <OnboardingCard />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Pedidos recibidos hoy" value={s.todayCount} icon={<Inbox className="h-4 w-4" />} tone="blue" href="/admin/pedidos/?fecha=hoy" />
         <Stat label="Pendientes de revisión" value={s.pendingReview} sub={`${s.received} recibidos sin revisar`} icon={<Clock className="h-4 w-4" />} tone="orange" href="/admin/pedidos/?estado=pendientes" />
