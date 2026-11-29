@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
 import { PortalProvider, usePortal } from "@/components/portal/PortalContext";
+import { InstallPrompt } from "@/components/portal/InstallPrompt";
 import { cx } from "@/components/ui/primitives";
 import { fmtMoney } from "@/lib/utils/format";
 
@@ -57,7 +58,10 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-5 md:py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-5 md:py-8">
+        <InstallPrompt />
+        {children}
+      </main>
 
       {showCartBar && (
         <Link href={link(`/carrito`)} className="fixed inset-x-3 bottom-[72px] z-30 flex items-center justify-between rounded-xl bg-navy px-4 py-3 text-white shadow-[var(--shadow-pop)] md:hidden">

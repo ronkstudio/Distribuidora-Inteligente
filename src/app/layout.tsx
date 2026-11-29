@@ -5,6 +5,7 @@ import { Providers } from "./providers";
 export const metadata: Metadata = {
   title: "Distribuidora Central · Gestión de pedidos",
   description: "MVP de plataforma de gestión de pedidos para distribuidoras y mayoristas.",
+  appleWebApp: { capable: true, title: "Pedidos", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

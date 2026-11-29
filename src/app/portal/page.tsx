@@ -2,6 +2,9 @@
 
 import { ArrowLeft, ChevronRight, Info, Store } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { LAST_CLIENT_KEY } from "@/components/portal/PortalContext";
 import { Logo } from "@/components/Logo";
 import { useDb } from "@/lib/store/StoreProvider";
 import { portalHref } from "@/lib/routes";
@@ -9,6 +12,16 @@ import { portalHref } from "@/lib/routes";
 export default function PortalAccess() {
   const db = useDb();
   const clients = db.clients.filter((c) => c.active);
+  const router = useRouter();
+  const [lastId, setLastId] = useState<string | null>(null);
+  useEffect(() => {
+    const id = localStorage.getItem(LAST_CLIENT_KEY);
+    if (!id || !db.clients.some((c) => c.id === id && c.active)) return;
+    // Abierta como app instalada: entra directo a la tienda del comercio.
+    if (window.matchMedia("(display-mode: standalone)").matches) router.replace(portalHref(id));
+    else setLastId(id);
+  }, [db.clients, router]);
+  const last = lastId ? clients.find((c) => c.id === lastId) : undefined;
   return (
     <main className="min-h-screen bg-surface-2">
       <div className="mx-auto max-w-md px-5 py-10">
@@ -22,6 +35,16 @@ export default function PortalAccess() {
             <p className="text-[13px] text-ink-3">Portal de pedidos para comercios</p>
           </div>
         </div>
+        {last && (
+          <Link href={portalHref(last.id)} className="mt-8 flex items-center gap-3 rounded-xl bg-navy px-4 py-3.5 text-white hover:bg-navy-2">
+            <Store className="h-5 w-5" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] text-white/60">Seguir como</span>
+              <span className="block truncate font-medium">{last.name}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-white/60" />
+          </Link>
+        )}
         <h1 className="mt-8 text-xl font-semibold">¿Con qué comercio querés ingresar?</h1>
         <div className="mt-3 flex gap-2 rounded-lg border border-warn-line bg-warn-soft px-3 py-2.5 text-[13px] leading-snug text-warn">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />

@@ -29,6 +29,8 @@ interface Ctx {
   link: (path: string) => string;
 }
 
+export const LAST_CLIENT_KEY = "dc-portal-ultimo";
+
 const PortalCtx = createContext<Ctx | null>(null);
 
 export function PortalProvider({ clientId, children, fallback }: { clientId: ID; children: React.ReactNode; fallback: React.ReactNode }) {
@@ -51,6 +53,12 @@ export function PortalProvider({ clientId, children, fallback }: { clientId: ID;
   useEffect(() => {
     if (loaded) localStorage.setItem(key, JSON.stringify(cart));
   }, [cart, key, loaded]);
+
+  // Recordar el comercio: la app instalada en el celular vuelve directo a su tienda.
+  const valid = !!view;
+  useEffect(() => {
+    if (valid) localStorage.setItem(LAST_CLIENT_KEY, clientId);
+  }, [valid, clientId]);
 
   const add = useCallback((productId: ID, presentationId: ID, qty: number) => {
     if (!(qty > 0)) return;
