@@ -4,6 +4,7 @@ import { orderCode, round2 } from "../utils/format.ts";
 import { nowISO, uid } from "../utils/id.ts";
 import { logAudit } from "./audit.ts";
 import { deductOrderStock, releaseOrderStock, reserveOrderStock } from "./inventory.ts";
+import { nextDelivery } from "./delivery.ts";
 import { priceForClient } from "./pricing.ts";
 
 /** Ítem en borrador (pantalla de revisión). `unitPrice` undefined = precio de lista. */
@@ -87,7 +88,7 @@ export function createOrder(db: Database, input: NewOrderInput): Order {
     notes: input.notes?.trim() ?? "",
     sourceText: input.sourceText,
     attachments: input.attachments ?? [],
-    deliveryDate: input.deliveryDate,
+    deliveryDate: input.deliveryDate || nextDelivery(db, client.id, new Date(at))?.date,
     deliveryAddress: input.deliveryAddress ?? client.address,
     stockState: "none",
     priceListId: client.priceListId,

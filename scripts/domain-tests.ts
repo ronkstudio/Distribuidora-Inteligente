@@ -11,6 +11,7 @@ import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
+import { nextDelivery, saveZone } from "../src/lib/services/delivery.ts";
 import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
@@ -253,6 +254,26 @@ console.log("Reportes");
   const costAtSale = o.items[0].unitCost;
   p.cost = p.cost * 2;
   ok(o.items[0].unitCost === costAtSale, "subir el costo después no cambia el margen de ventas pasadas");
+}
+console.log("Zonas y días de reparto");
+{
+  const d8 = createSeedDatabase();
+  // Kiosco 24 está en Morón: reparto martes (2) y viernes (5), límite 18 h del día anterior.
+  const mon17 = new Date(2026, 10, 30, 17, 0); // lunes 30/11 17:00
+  const mon19 = new Date(2026, 10, 30, 19, 0); // lunes 30/11 19:00
+  ok(nextDelivery(d8, "cli_kiosco24", mon17)?.date === "2026-12-01", "lunes 17 h: sale el martes");
+  ok(nextDelivery(d8, "cli_kiosco24", mon19)?.date === "2026-12-04", "lunes 19 h (pasó el límite): sale el viernes");
+  d8.clients.find((c) => c.id === "cli_kiosco24")!.city = "Tandil";
+  ok(nextDelivery(d8, "cli_kiosco24", mon17) === undefined, "localidad sin zona: sin fecha sugerida");
+  const o = createOrder(d8, { clientId: "cli_laesquina", channel: "email", items: [{ key: "z", productId: "prd_beb001", presentationId: "pres_beb001_0", quantity: 1 }] });
+  ok(!!o.deliveryDate && [1, 4].includes(new Date(`${o.deliveryDate}T12:00:00`).getDay()), "pedido nuevo con fecha sugerida en un día de reparto de su zona");
+  let threw = false;
+  try {
+    saveZone(d8, { name: "Duplicada", cities: ["Morón"], days: [3] });
+  } catch {
+    threw = true;
+  }
+  ok(threw, "una localidad no puede estar en dos zonas");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

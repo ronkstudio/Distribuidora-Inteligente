@@ -8,6 +8,7 @@ import type { Database, ID, Order } from "../domain/types.ts";
 import { available } from "./inventory.ts";
 import { presentationPrice, listUnitPrice, orderTotals } from "./pricing.ts";
 import { clientAccount } from "./accounts.ts";
+import { nextDelivery } from "./delivery.ts";
 
 export type Availability = "disponible" | "ultimas" | "sin_stock";
 
@@ -74,6 +75,10 @@ export function portalView(db: Database, clientId: ID) {
     categories: db.categories.filter((c) => products.some((p) => p.categoryId === c.id)),
     products,
     orders,
+    delivery: (() => {
+      const n = nextDelivery(db, client.id);
+      return n ? { date: n.date, deadline: n.deadline, zone: n.zone.name } : undefined;
+    })(),
     // Solo el saldo y lo impago: sin límites de crédito ni datos internos.
     account: (() => {
       const a = clientAccount(db, client.id);

@@ -6,7 +6,7 @@
  * mismos servicios que usa la app, así reservas y descuentos de stock son coherentes.
  */
 import { SCHEMA_VERSION } from "../domain/constants.ts";
-import type { Client, Database, OrderChannel, OrderStatus, PriceList, Product } from "../domain/types.ts";
+import type { Client, Database, DeliveryZone, OrderChannel, OrderStatus, PriceList, Product } from "../domain/types.ts";
 import { registerPayment } from "../services/accounts.ts";
 import { logAudit } from "../services/audit.ts";
 import { applyMovement } from "../services/inventory.ts";
@@ -91,6 +91,12 @@ const PRICE_LISTS: Omit<PriceList, "createdAt" | "prices">[] = [
   { id: "pl_may", name: "Lista Mayorista", kind: "mayorista", description: "Almacenes y despensas con compra semanal.", adjustmentPct: -8 },
   { id: "pl_dis", name: "Lista Distribuidor", kind: "distribuidor", description: "Autoservicios y revendedores de volumen.", adjustmentPct: -15 },
   { id: "pl_esp", name: "Especial Supermercados", kind: "especial", description: "Condiciones especiales negociadas.", adjustmentPct: -10 },
+];
+
+/** Zonas de reparto de la demo (localidades del oeste del conurbano). */
+export const DEMO_ZONES: DeliveryZone[] = [
+  { id: "zona_moron", name: "Morón y alrededores", cities: ["Morón", "Haedo", "Castelar", "Ituzaingó"], days: [2, 5] },
+  { id: "zona_ramos", name: "Ramos Mejía y Hurlingham", cities: ["Ramos Mejía", "Hurlingham"], days: [1, 4] },
 ];
 
 const CLIENTS: Omit<Client, "createdAt">[] = [
@@ -184,6 +190,7 @@ export function createSeedDatabase(now = new Date()): Database {
         portalInitialStatus: "recibido",
         nextOrderNumber: 1001,
       },
+      delivery: { zones: DEMO_ZONES.map((z) => ({ ...z, cities: [...z.cities], days: [...z.days] })), cutoffHour: 18 },
     },
     categories: CATEGORIES.map(([id, name]) => ({ id, name })),
     products: [],

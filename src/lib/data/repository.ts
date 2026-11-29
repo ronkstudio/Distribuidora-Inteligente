@@ -5,7 +5,7 @@
  */
 import { SCHEMA_VERSION, STORAGE_KEY } from "../domain/constants.ts";
 import type { Database } from "../domain/types.ts";
-import { createSeedDatabase } from "./seed.ts";
+import { DEMO_ZONES, createSeedDatabase } from "./seed.ts";
 
 export interface DataRepository {
   load(): Database;
@@ -27,6 +27,7 @@ export class StorageQuotaError extends Error {
  */
 export function normalize(db: Database): Database {
   db.payments ??= [];
+  db.settings.delivery ??= { zones: DEMO_ZONES.map((z) => ({ ...z, cities: [...z.cities], days: [...z.days] })), cutoffHour: 18 };
   return db;
 }
 

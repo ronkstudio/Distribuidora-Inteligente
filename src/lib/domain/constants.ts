@@ -32,6 +32,17 @@ export const CHANNEL_LABEL: Record<OrderChannel, string> = {
   foto: "Foto / archivo",
 };
 
+/** Versión corta para tablas. */
+export const CHANNEL_SHORT: Record<OrderChannel, string> = {
+  portal: "Portal",
+  whatsapp: "WhatsApp",
+  telefono: "Teléfono",
+  email: "Email",
+  presencial: "Presencial",
+  texto: "Texto",
+  foto: "Foto",
+};
+
 export const MOVEMENT_LABEL: Record<MovementType, string> = {
   ingreso: "Ingreso",
   egreso: "Egreso",

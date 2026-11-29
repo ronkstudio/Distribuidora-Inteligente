@@ -14,6 +14,7 @@ import { createOrder, repeatOrderDraft, type DraftItem } from "@/lib/services/or
 import { parseOrderText } from "@/lib/services/parser";
 import { priceForClient } from "@/lib/services/pricing";
 import { creditWarning } from "@/lib/services/validation";
+import { fmtDeliveryDay, nextDelivery } from "@/lib/services/delivery";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtMoney, orderCode } from "@/lib/utils/format";
 import { orderHref } from "@/lib/routes";
@@ -62,6 +63,7 @@ function LoadOrder() {
   const warnings = credit ? [...itemWarnings, credit] : itemWarnings;
   const errors = warnings.filter((w) => w.level === "error");
   const priceList = db.priceLists.find((l) => l.id === client?.priceListId);
+  const suggested = clientId ? nextDelivery(db, clientId) : undefined;
   const repeatOrder = repeatOf ? db.orders.find((o) => o.id === repeatOf) : undefined;
 
   const switchMode = (m: Mode) => {
@@ -233,7 +235,7 @@ function LoadOrder() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Fecha preferida de entrega">
+              <Field label="Fecha de entrega" hint={suggested && !deliveryDate ? `Si la dejás vacía: próximo reparto de su zona, ${fmtDeliveryDay(suggested.date)}` : undefined}>
                 <Input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
               </Field>
               <Field label="Observaciones">

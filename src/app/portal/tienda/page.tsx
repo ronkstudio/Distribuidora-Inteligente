@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Repeat, Search } from "lucide-react";
+import { ArrowRight, Repeat, Search, Truck } from "lucide-react";
+import { fmtDeadline, fmtDeliveryDay } from "@/lib/services/delivery";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -39,6 +40,14 @@ export default function PortalHome() {
           {greet}, {first}
         </h1>
         <p className="mt-1 text-sm text-white/70">Armá tu pedido con tus precios de siempre. Lo revisamos y te avisamos cuando esté confirmado.</p>
+        {view.delivery && (
+          <p className="mt-3 flex max-w-xl items-start gap-2 rounded-lg bg-white/10 px-3 py-2 text-[13px] leading-snug">
+            <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Próximo reparto: <b>{fmtDeliveryDay(view.delivery.date)}</b> <span className="text-white/65">· pedí hasta el {fmtDeadline(view.delivery.deadline)}</span>
+            </span>
+          </p>
+        )}
         <form
           className="relative mt-5 max-w-xl"
           onSubmit={(e) => {

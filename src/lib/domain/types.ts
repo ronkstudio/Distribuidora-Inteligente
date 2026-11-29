@@ -218,6 +218,16 @@ export interface AuditEntry {
   refId?: ID;
 }
 
+/** Zona de reparto: localidades que se entregan los mismos días. */
+export interface DeliveryZone {
+  id: ID;
+  name: string;
+  /** Localidades (se comparan sin acentos ni mayúsculas con la localidad del cliente). */
+  cities: string[];
+  /** Días de entrega: 0 = domingo … 6 = sábado. */
+  days: number[];
+}
+
 export interface Settings {
   businessName: string;
   logo?: string;
@@ -242,6 +252,11 @@ export interface Settings {
     /** Estado inicial de los pedidos del portal. */
     portalInitialStatus: "recibido" | "pendiente_revision";
     nextOrderNumber: number;
+  };
+  delivery: {
+    zones: DeliveryZone[];
+    /** Hora límite (0–23) del día anterior a la entrega para entrar en ese reparto. */
+    cutoffHour: number;
   };
 }
 

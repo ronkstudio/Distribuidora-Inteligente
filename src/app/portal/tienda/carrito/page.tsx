@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingCart, Trash2 } from "lucide-react";
+import { ShoppingCart, Trash2, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { AvailabilityLabel, Stepper } from "@/components/portal/ProductCard";
 import { usePortal } from "@/components/portal/PortalContext";
 import { useConfirm } from "@/components/ui/Modal";
 import { Button, EmptyState, Field, Input, Textarea } from "@/components/ui/primitives";
+import { fmtDeadline, fmtDeliveryDay } from "@/lib/services/delivery";
 import { createOrder } from "@/lib/services/orders";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtMoney } from "@/lib/utils/format";
@@ -128,7 +129,15 @@ export default function Cart() {
           <Field label="Dirección de entrega" required error={touched ? errors.address : undefined}>
             <Input value={address} onChange={(e) => setAddress(e.target.value)} invalid={touched && !!errors.address} />
           </Field>
-          <Field label="Fecha preferida de entrega" hint="Opcional. Sujeta a confirmación." error={touched ? errors.date : undefined}>
+          {view.delivery && (
+            <p className="flex items-start gap-2 rounded-lg bg-accent-soft px-3 py-2 text-[13px] text-ink-2">
+              <Truck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <span>
+                Próximo reparto en tu zona: <b className="text-ink">{fmtDeliveryDay(view.delivery.date)}</b>. Pedí antes del {fmtDeadline(view.delivery.deadline)}.
+              </span>
+            </p>
+          )}
+          <Field label="Fecha preferida de entrega" hint={view.delivery ? "Opcional. Si no elegís, va en el próximo reparto." : "Opcional. Sujeta a confirmación."} error={touched ? errors.date : undefined}>
             <Input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field label="Observaciones">

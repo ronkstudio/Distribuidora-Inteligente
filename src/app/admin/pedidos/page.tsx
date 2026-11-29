@@ -7,12 +7,13 @@ import { Suspense, useMemo, useState } from "react";
 import { BulkOrderBar } from "@/components/BulkOrderBar";
 import { StatusBadge } from "@/components/domain";
 import { Button, Card, EmptyState, Input, LinkButton, PageHeader, SearchInput, Select, cx } from "@/components/ui/primitives";
-import { CHANNEL_LABEL, STATUS_LABEL } from "@/lib/domain/constants";
+import { CHANNEL_LABEL, CHANNEL_SHORT, STATUS_LABEL } from "@/lib/domain/constants";
 import { ORDER_CHANNELS, ORDER_STATUSES, type Order } from "@/lib/domain/types";
 import { orderTotals } from "@/lib/services/pricing";
+import { fmtDeliveryDay } from "@/lib/services/delivery";
 import { orderWarnings } from "@/lib/services/validation";
 import { useDb } from "@/lib/store/StoreProvider";
-import { dayKey, fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
+import { dayKey, fmtDateTime, fmtMoney, fmtShort, orderCode } from "@/lib/utils/format";
 import { downloadCSV } from "@/lib/utils/csv";
 import { norm } from "@/lib/utils/id";
 import { orderHref } from "@/lib/routes";
@@ -32,6 +33,7 @@ function OrdersPage() {
   const [client, setClient] = useState(sp.get("cliente") ?? "");
   const [channel, setChannel] = useState(sp.get("medio") ?? "");
   const [range, setRange] = useState(sp.get("fecha") ?? "");
+  const [delivery, setDelivery] = useState(sp.get("entrega") ?? "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [onlyWarnings, setOnlyWarnings] = useState(false);
@@ -58,6 +60,11 @@ function OrdersPage() {
       if (range === "7d" && k < daysAgo(6)) return false;
       if (range === "30d" && k < daysAgo(29)) return false;
       if (range === "rango" && ((from && k < from) || (to && k > to))) return false;
+      if (delivery) {
+        const tomorrow = dayKey(new Date(Date.now() + 86400000));
+        if (o.status === "cancelado") return false;
+        if (delivery === "sin_fecha" ? !!o.deliveryDate || o.status === "entregado" : o.deliveryDate !== (delivery === "hoy" ? today : tomorrow)) return false;
+      }
       if (onlyWarnings && warnings.length === 0) return false;
       if (q) {
         const hay = norm(`${o.number} ${orderCode(o.number)} ${clientName(o.clientId)} ${o.items.map((i) => i.productName).join(" ")}`);
@@ -79,15 +86,16 @@ function OrdersPage() {
     });
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, q, status, client, channel, range, from, to, onlyWarnings, sort]);
+  }, [db, q, status, client, channel, range, from, to, onlyWarnings, sort, delivery]);
 
-  const anyFilter = q || status || client || channel || range || onlyWarnings;
+  const anyFilter = q || status || client || channel || range || onlyWarnings || delivery;
   const clear = () => {
     setQ("");
     setStatus("");
     setClient("");
     setChannel("");
     setRange("");
+    setDelivery("");
     setFrom("");
     setTo("");
     setOnlyWarnings(false);
@@ -145,7 +153,7 @@ function OrdersPage() {
       </div>
 
       <Card padded={false}>
-        <div className="grid gap-3 border-b border-line-2 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.4fr)_repeat(4,minmax(0,1fr))]">
+        <div className="grid gap-3 border-b border-line-2 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <SearchInput value={q} onChange={setQ} placeholder="N° de pedido, cliente o producto" />
           <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">
             <option value="">Todos los estados</option>
@@ -183,6 +191,12 @@ function OrdersPage() {
             <option value="30d">Últimos 30 días</option>
             <option value="rango">Rango personalizado…</option>
           </Select>
+          <Select value={delivery} onChange={(e) => setDelivery(e.target.value)} aria-label="Fecha de entrega">
+            <option value="">Cualquier entrega</option>
+            <option value="hoy">Se entregan hoy</option>
+            <option value="manana">Se entregan mañana</option>
+            <option value="sin_fecha">Abiertos sin fecha</option>
+          </Select>
           {range === "rango" && (
             <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-2">
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Desde" />
@@ -190,7 +204,7 @@ function OrdersPage() {
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Hasta" />
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-5">
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
             <label className="flex items-center gap-2 text-[13px] text-ink-2">
               <input type="checkbox" checked={onlyWarnings} onChange={(e) => setOnlyWarnings(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
               Solo con advertencias
@@ -232,12 +246,12 @@ function OrdersPage() {
                     </th>
                     <th className="px-3 py-2.5 font-medium">Pedido</th>
                     <th className="px-3 py-2.5 font-medium">Cliente</th>
-                    <th className="px-3 py-2.5 font-medium">Fecha y hora</th>
+                    <th className="px-3 py-2.5 font-medium">Fecha</th>
+                    <th className="px-3 py-2.5 font-medium">Entrega</th>
                     <th className="px-3 py-2.5 font-medium">Medio</th>
                     <th className="px-3 py-2.5 text-right font-medium">Productos</th>
                     <th className="px-3 py-2.5 text-right font-medium">Total</th>
                     <th className="px-3 py-2.5 font-medium">Estado</th>
-                    <th className="px-4 py-2.5" />
                   </tr>
                 </thead>
                 <tbody>
@@ -247,11 +261,12 @@ function OrdersPage() {
                         <input type="checkbox" checked={visibleSel.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`Seleccionar ${orderCode(o.number)}`} className="h-4 w-4 accent-[var(--color-accent)]" />
                       </td>
                       <td className="px-3 py-3">
-                        <span className="font-mono text-[13px] font-medium whitespace-nowrap">{orderCode(o.number)}</span>
+                        <span className="font-mono text-[13px] font-medium whitespace-nowrap text-accent">{orderCode(o.number)}</span>
                       </td>
                       <td className="px-3 py-3 font-medium">{clientName(o.clientId)}</td>
-                      <td className="px-3 py-3 whitespace-nowrap text-ink-3">{fmtDateTime(o.createdAt)}</td>
-                      <td className="px-3 py-3 text-ink-3">{CHANNEL_LABEL[o.channel]}</td>
+                      <td className="px-3 py-3 whitespace-nowrap text-ink-3">{fmtShort(o.createdAt)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap text-ink-3">{o.deliveryDate && o.status !== "cancelado" ? fmtDeliveryDay(o.deliveryDate) : "—"}</td>
+                      <td className="px-3 py-3 whitespace-nowrap text-ink-3">{CHANNEL_SHORT[o.channel]}</td>
                       <td className="tabular px-3 py-3 text-right">{o.items.length}</td>
                       <td className="tabular px-3 py-3 text-right font-medium">{fmtMoney(totals.total)}</td>
                       <td className="px-3 py-3">
@@ -264,11 +279,6 @@ function OrdersPage() {
                             </span>
                           )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Link href={orderHref(o.id)} onClick={(e) => e.stopPropagation()} className="text-[13px] font-medium text-accent hover:underline">
-                          Abrir
-                        </Link>
                       </td>
                     </tr>
                   ))}
