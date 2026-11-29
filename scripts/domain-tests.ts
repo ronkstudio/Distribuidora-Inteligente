@@ -1,0 +1,108 @@
+/**
+ * Pruebas de la lógica de negocio (sin navegador).
+ * Ejecutar: npm run test:domain
+ */
+import { createSeedDatabase } from "../src/lib/data/seed.ts";
+import { available } from "../src/lib/services/inventory.ts";
+import { changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from "../src/lib/services/orders.ts";
+import { parseOrderText } from "../src/lib/services/parser.ts";
+import { orderTotals, priceForClient, setListPrice } from "../src/lib/services/pricing.ts";
+import { checkItems } from "../src/lib/services/validation.ts";
+import { dashboardStats } from "../src/lib/services/stats.ts";
+
+let failed = 0;
+function ok(cond: unknown, msg: string) {
+  if (cond) console.log("  ✔", msg);
+  else {
+    failed++;
+    console.log("  ✘", msg);
+  }
+}
+
+const db = createSeedDatabase();
+console.log("Datos demo");
+ok(db.clients.length >= 8, `${db.clients.length} clientes`);
+ok(db.products.length >= 35, `${db.products.length} productos`);
+ok(db.orders.length >= 12, `${db.orders.length} pedidos`);
+ok(new Set(db.orders.map((o) => o.status)).size === 7, "pedidos en los 7 estados");
+ok(db.products.every((p) => p.stock >= 0 && p.reserved >= 0 && p.reserved <= p.stock + 0.001), "stock y reservas coherentes");
+ok(db.products.some((p) => available(p) <= 0) && db.products.some((p) => available(p) > 0 && available(p) <= p.minStock), "hay agotados y stock bajo");
+const reservedOrders = db.orders.filter((o) => o.stockState === "reserved");
+ok(reservedOrders.every((o) => ["en_preparacion", "listo"].includes(o.status)), "reservas solo en preparación/listo");
+const stats = dashboardStats(db);
+ok(stats.todayCount > 0 && stats.days.filter((d) => d.pedidos > 0).length >= 5, `dashboard: ${stats.todayCount} pedidos hoy, actividad en 7 días`);
+
+console.log("Prueba 3: inventario");
+const aceite = db.products.find((p) => p.sku === "ALM-001")!;
+const caja = aceite.presentations.find((p) => p.factor === 12)!;
+const before = { stock: aceite.stock, reserved: aceite.reserved };
+const o = createOrder(db, { clientId: "cli_kiosco24", channel: "telefono", items: [{ key: "a", productId: aceite.id, presentationId: caja.id, quantity: 2 }] });
+changeStatus(db, o.id, "confirmado");
+ok(aceite.reserved === before.reserved, "confirmar no reserva automáticamente");
+changeStatus(db, o.id, "en_preparacion");
+ok(aceite.reserved === before.reserved + 24 && o.stockState === "reserved", "en preparación reserva 24 unidades (2 cajas x12)");
+updateOrderItems(db, o.id, [{ key: o.items[0].id, productId: aceite.id, presentationId: caja.id, quantity: 3 }]);
+ok(aceite.reserved === before.reserved + 36, "editar cantidad re-sincroniza la reserva (36)");
+changeStatus(db, o.id, "listo");
+changeStatus(db, o.id, "entregado");
+ok(aceite.stock === before.stock - 36 && aceite.reserved === before.reserved, "entregado descuenta 36 y libera reserva");
+let threw = false;
+try {
+  changeStatus(db, o.id, "entregado");
+} catch {
+  threw = true;
+}
+ok(aceite.stock === before.stock - 36, "no descuenta dos veces");
+void threw;
+const o2 = createOrder(db, { clientId: "cli_kiosco24", channel: "telefono", items: [{ key: "a", productId: aceite.id, presentationId: caja.id, quantity: 1 }] });
+changeStatus(db, o2.id, "confirmado");
+changeStatus(db, o2.id, "en_preparacion");
+const r = aceite.reserved;
+changeStatus(db, o2.id, "cancelado");
+ok(aceite.reserved === r - 12 && o2.stockState === "none", "cancelar libera la reserva");
+
+console.log("Prueba 4: repetir pedido con precios vigentes");
+const prev = db.orders.find((x) => x.clientId === "cli_donpedro" && x.status === "entregado")!;
+const oldTotal = orderTotals(prev).total;
+setListPrice(db, "pl_may", aceite.id, 2500);
+const draft = repeatOrderDraft(db, prev.id);
+const rep = createOrder(db, { clientId: "cli_donpedro", channel: "telefono", items: draft });
+const repAceite = rep.items.find((i) => i.productId === aceite.id)!;
+ok(repAceite.unitPrice === priceForClient(db, "cli_donpedro", aceite.id, repAceite.presentationId), `precio vigente aplicado (${repAceite.unitPrice})`);
+ok(orderTotals(prev).total === oldTotal, "pedido anterior conserva su total");
+ok(rep.items.length === prev.items.length && rep.items.every((i, k) => i.quantity === prev.items[k].quantity), "mismos productos y cantidades");
+
+console.log("Prueba 5: intérprete de texto");
+const msg = "Hola, mandame 5 aceites de 900 ml, 2 cajas de fideos, 10 paquetes de yerba y 3 lavandinas de 2 litros. Gracias.";
+const lines = parseOrderText(msg, db.products, (id) => db.categories.find((c) => c.id === id)?.name ?? "");
+for (const l of lines) console.log(`     · "${l.raw}" → ${l.quantity} × ${db.products.find((p) => p.id === l.productId)?.name ?? "?"} [${l.matchStatus}] ${l.note ?? ""}`);
+ok(lines.length === 4, "4 renglones detectados");
+ok(lines[0].productId === aceite.id && lines[0].quantity === 5 && lines[0].matchStatus === "identificado", "aceite 900 ml ×5 identificado");
+const fid = lines[1];
+ok(fid.quantity === 2 && db.products.find((p) => p.id === fid.productId)?.presentations.find((x) => x.id === fid.presentationId)!.factor === 20, "fideos: 2 cajas (no unidades)");
+ok(lines[3].productId === "prd_lim001" && lines[3].quantity === 3, "lavandina 2 L ×3");
+const gaseosa = parseOrderText("2 packs de coca 2,25 y una caja de algo raro xyz", db.products);
+ok(gaseosa[0].productId === "prd_beb001" && gaseosa[0].quantity === 2, "coma decimal 2,25 no rompe el renglón");
+ok(gaseosa[1].matchStatus === "pendiente", "producto desconocido queda pendiente");
+
+console.log("Prueba 6: listas de precios");
+const histOrder = db.orders.find((x) => x.clientId === "cli_laesquina" && x.items.some((i) => i.productId === "prd_beb001"))!;
+const histPrice = histOrder.items.find((i) => i.productId === "prd_beb001")!.unitPrice;
+setListPrice(db, "pl_esp", "prd_beb001", 2999);
+ok(histOrder.items.find((i) => i.productId === "prd_beb001")!.unitPrice === histPrice, "histórico intacto");
+const nuevo = createOrder(db, { clientId: "cli_laesquina", channel: "email", items: [{ key: "x", productId: "prd_beb001", presentationId: "pres_beb001_0", quantity: 1 }] });
+ok(nuevo.items[0].unitPrice === 2999, "nuevo pedido usa 2999");
+
+console.log("Reglas de validación");
+const ws = checkItems(db, "cli_donpedro", [
+  { productId: aceite.id, presentationId: caja.id, quantity: 20 },
+  { productId: "prd_alm008", presentationId: "pres_alm008_0", quantity: 5 },
+  { productId: aceite.id, presentationId: caja.id, quantity: 1 },
+  { productId: "prd_alm003", presentationId: "pres_alm003_0", quantity: 0 },
+  { productId: null, presentationId: null, quantity: 1 },
+]);
+const codes = new Set(ws.map((w) => w.code));
+for (const c of ["cantidad_inusual", "agotado", "duplicado", "cantidad_cero", "sin_identificar", "stock_insuficiente"]) ok(codes.has(c as never), `regla: ${c}`);
+
+console.log(failed ? `\n${failed} FALLAS` : "\nTodo OK");
+process.exit(failed ? 1 : 0);

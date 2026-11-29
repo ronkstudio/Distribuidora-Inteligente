@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+
+  --color-ink: #0e1726;
+  --color-ink-2: #344054;
+  --color-ink-3: #667085;
+  --color-ink-4: #98a2b3;
+
+  --color-line: #e4e7ec;
+  --color-line-2: #eef0f3;
+
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f8fa;
+  --color-surface-3: #f0f2f5;
+
+  --color-navy: #0b1f3a;
+  --color-navy-2: #132b4f;
+  --color-navy-3: #1e3a64;
+
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #eef4ff;
+  --color-accent-line: #c7d7fe;
+
+  --color-ok: #127a3e;
+  --color-ok-soft: #ecfbf2;
+  --color-ok-line: #b7ebcb;
+
+  --color-warn: #b54708;
+  --color-warn-soft: #fff6ed;
+  --color-warn-line: #fed7aa;
+
+  --color-bad: #b42318;
+  --color-bad-soft: #fef3f2;
+  --color-bad-line: #fecdca;
+
+  --color-violet: #5b3fd1;
+  --color-violet-soft: #f4f1ff;
+  --color-violet-line: #d9d2fe;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-pop: 0 8px 24px -6px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.06);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+  font-feature-settings: "cv11", "ss01", "tnum" 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: #cfe0ff;
+}
+
+/* Scrollbars discretos */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #d0d5dd transparent;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.4;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-toast {
+  animation: toast-in 160ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade {
+  animation: fade-in 120ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast,
+  .animate-fade {
+    animation: none;
+  }
+}

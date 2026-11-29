@@ -1,0 +1,135 @@
+"use client";
+
+import {
+  ClipboardList,
+  FilePlus2,
+  History,
+  LayoutDashboard,
+  Menu,
+  Package,
+  Settings,
+  ShoppingBag,
+  Tags,
+  Users,
+  Warehouse,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
+import { cx } from "@/components/ui/primitives";
+import { useDb } from "@/lib/store/StoreProvider";
+import { stockLevel } from "@/lib/services/inventory";
+
+const NAV = [
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/admin/pedidos", label: "Pedidos", icon: ClipboardList, badge: "orders" as const },
+  { href: "/admin/cargar", label: "Cargar pedido", icon: FilePlus2 },
+  { href: "/admin/productos", label: "Productos", icon: Package },
+  { href: "/admin/clientes", label: "Clientes", icon: Users },
+  { href: "/admin/inventario", label: "Inventario", icon: Warehouse, badge: "stock" as const },
+  { href: "/admin/listas", label: "Listas de precios", icon: Tags },
+  { href: "/admin/historial", label: "Historial", icon: History },
+  { href: "/admin/configuracion", label: "Configuración", icon: Settings },
+];
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const db = useDb();
+  const pending = db.orders.filter((o) => o.status === "recibido" || o.status === "pendiente_revision").length;
+  const stockAlerts = db.products.filter((p) => p.active && stockLevel(p) !== "ok").length;
+  return (
+    <div className="flex h-full flex-col bg-navy text-white">
+      <div className="flex h-16 items-center gap-3 px-5">
+        <Logo size={32} inverted />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-semibold">{db.settings.businessName}</p>
+          <p className="text-[11px] tracking-wide text-white/50 uppercase">Gestión de pedidos</p>
+        </div>
+      </div>
+      <nav className="scroll-thin flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Navegación principal">
+        {NAV.map((n) => {
+          const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+          const count = n.badge === "orders" ? pending : n.badge === "stock" ? stockAlerts : 0;
+          return (
+            <Link
+              key={n.href}
+              href={n.href}
+              onClick={onNavigate}
+              className={cx(
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                active ? "bg-white/12 font-medium text-white" : "text-white/70 hover:bg-white/6 hover:text-white",
+              )}
+              aria-current={active ? "page" : undefined}
+            >
+              <n.icon className={cx("h-4 w-4", active ? "text-white" : "text-white/55")} />
+              <span className="flex-1">{n.label}</span>
+              {count > 0 && (
+                <span className={cx("rounded-full px-1.5 text-[11px] font-semibold tabular", n.badge === "stock" ? "bg-[#f59e0b]/20 text-[#fcd34d]" : "bg-white/15 text-white")}>{count}</span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="border-t border-white/10 p-3">
+        <Link href="/portal" onClick={onNavigate} className="mb-2 flex items-center gap-3 rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/6 hover:text-white">
+          <ShoppingBag className="h-4 w-4 text-white/55" />
+          Ver portal de compradores
+        </Link>
+        <div className="flex items-center gap-3 rounded-md px-3 py-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-[13px] font-semibold">
+            {db.settings.contactName
+              .split(" ")
+              .map((w) => w[0])
+              .slice(0, 2)
+              .join("")}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{db.settings.contactName}</p>
+            <p className="text-[11px] text-white/50">Administrador · acceso demo</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const db = useDb();
+  useEffect(() => setOpen(false), [pathname]);
+  return (
+    <div className="min-h-screen bg-surface-2">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
+        <Sidebar />
+      </aside>
+
+      {/* Barra superior en móvil/tablet */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:hidden">
+        <button onClick={() => setOpen(true)} className="-ml-1 rounded-md p-1.5 text-ink-2 hover:bg-surface-3" aria-label="Abrir menú">
+          <Menu className="h-5 w-5" />
+        </button>
+        <Logo size={26} />
+        <span className="truncate text-sm font-semibold">{db.settings.businessName}</span>
+      </header>
+
+      {open && (
+        <div className="animate-fade fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw]">
+            <Sidebar onNavigate={() => setOpen(false)} />
+            <button onClick={() => setOpen(false)} className="absolute top-4 right-3 rounded-md p-1 text-white/70 hover:text-white" aria-label="Cerrar menú">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="lg:pl-64">
+        <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+      </main>
+    </div>
+  );
+}
