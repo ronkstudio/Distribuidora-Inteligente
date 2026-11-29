@@ -37,9 +37,11 @@ Precios de referencia en dólares, cobrados en pesos al tipo de cambio del día 
 | Comercios en el portal | Hasta 60 | Ilimitados | Ilimitados |
 | Pedidos, portal, remitos | ✓ | ✓ | ✓ |
 | Listas de precios | 2 | Ilimitadas | Ilimitadas |
-| Aumento masivo e importación CSV | ✓ | ✓ | ✓ |
+| Aumento masivo, costo + recargo, importación CSV de productos y clientes | ✓ | ✓ | ✓ |
+| Lista de precios en PDF para clientes | ✓ | ✓ | ✓ |
 | Cobranza y cuenta corriente | — | ✓ | ✓ |
-| Preparación, reparto y reposición | — | ✓ | ✓ |
+| Preparación, zonas y hojas de reparto, reposición | — | ✓ | ✓ |
+| Reportes de ventas y margen, clientes para contactar | — | ✓ | ✓ |
 | Varios depósitos, preventistas | — | — | ✓ (próxima etapa) |
 
 - **Prueba gratis de 14 días** con los datos propios: la importación CSV permite cargar el catálogo en minutos.
