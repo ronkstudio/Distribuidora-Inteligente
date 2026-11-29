@@ -9,6 +9,8 @@ import { parseOrderText } from "../src/lib/services/parser.ts";
 import { orderTotals, priceForClient, setListPrice } from "../src/lib/services/pricing.ts";
 import { checkItems } from "../src/lib/services/validation.ts";
 import { dashboardStats } from "../src/lib/services/stats.ts";
+import { bulkChangeStatus, deliveryRoute, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
+import { toCSV } from "../src/lib/utils/csv.ts";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -103,6 +105,41 @@ const ws = checkItems(db, "cli_donpedro", [
 ]);
 const codes = new Set(ws.map((w) => w.code));
 for (const c of ["cantidad_inusual", "agotado", "duplicado", "cantidad_cero", "sin_identificar", "stock_insuficiente"]) ok(codes.has(c as never), `regla: ${c}`);
+
+console.log("Operaciones en lote, preparación, reparto y reposición");
+{
+  const d2 = createSeedDatabase();
+  const p = d2.products.find((x) => x.sku === "ALM-001")!;
+  const unit = p.presentations.find((x) => x.factor === 1)!;
+  const box = p.presentations.find((x) => x.factor === 12)!;
+  const a = createOrder(d2, { clientId: "cli_kiosco24", channel: "telefono", status: "confirmado", items: [{ key: "a", productId: p.id, presentationId: box.id, quantity: 1 }] });
+  const b = createOrder(d2, { clientId: "cli_donpedro", channel: "telefono", status: "confirmado", items: [{ key: "b", productId: p.id, presentationId: unit.id, quantity: 5 }] });
+  const delivered = d2.orders.find((x) => x.status === "entregado")!;
+  const s0 = { stock: p.stock, reserved: p.reserved };
+
+  const pick = pickingList(d2, [a.id, b.id, delivered.id]);
+  const row = pick.rows.find((r) => r.productId === p.id)!;
+  ok(pick.orders.length === 2, "preparación excluye pedidos entregados");
+  ok(row.totalUnits === 17 && row.byPresentation.length === 2, "preparación consolida 1 caja x12 + 5 unidades = 17");
+
+  const r1 = bulkChangeStatus(d2, [a.id, b.id, delivered.id], "en_preparacion");
+  ok(r1.applied.length === 2 && r1.skipped.length === 1, "lote: aplica 2 y omite el entregado sin abortar");
+  ok(p.reserved === s0.reserved + 17, "lote: reserva el stock de ambos pedidos");
+  bulkChangeStatus(d2, [a.id, b.id], "listo");
+  const r3 = bulkChangeStatus(d2, [a.id, b.id], "entregado");
+  ok(r3.applied.length === 2 && p.stock === s0.stock - 17 && p.reserved === s0.reserved, "lote: entrega descuenta una sola vez y libera la reserva");
+  const r4 = bulkChangeStatus(d2, [a.id], "entregado");
+  ok(r4.applied.length === 0 && p.stock === s0.stock - 17, "lote: repetir la entrega no descuenta de nuevo");
+
+  const open = d2.orders.filter((x) => isPreparable(x)).map((x) => x.id);
+  const route = deliveryRoute(d2, open);
+  ok(route.reduce((n, g) => n + g.stops.length, 0) === open.length && route.every((g) => g.city), "reparto agrupa todas las paradas por localidad");
+
+  const rs = restockSuggestions(d2);
+  ok(rs.length > 0 && rs.every((r) => r.projected <= r.product.minStock && r.suggestedUnits > 0 && r.suggestedUnits % r.purchase.factor === 0), "reposición: solo bajo mínimo y en bultos enteros");
+  ok(rs.every((r) => r.projected + r.suggestedUnits >= r.target), "reposición: lo sugerido alcanza el objetivo");
+}
+ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 
 console.log(failed ? `\n${failed} FALLAS` : "\nTodo OK");
 process.exit(failed ? 1 : 0);

@@ -11,6 +11,7 @@ import {
   PackageCheck,
   PackageOpen,
   Pencil,
+  Printer,
   Repeat,
   Save,
   Trash2,
@@ -208,6 +209,11 @@ export default function OrderDetail() {
                 onClick={async () => (await confirm({ title: "Liberar reserva", message: "El stock reservado volverá a estar disponible.", confirmLabel: "Liberar" })) && mutate((d) => releaseStockManually(d, order.id), "Reserva liberada")}
               >
                 Liberar reserva
+              </Button>
+            )}
+            {order.status !== "cancelado" && (
+              <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => router.push(`/imprimir?tipo=remito&ids=${order.id}`)}>
+                Remito
               </Button>
             )}
             <Button variant="ghost" icon={<Repeat className="h-4 w-4" />} onClick={() => router.push(`/admin/cargar?repetir=${order.id}`)}>

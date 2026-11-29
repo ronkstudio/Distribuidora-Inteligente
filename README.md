@@ -23,7 +23,7 @@ Otros comandos:
 |---|---|
 | `npm run build` y `npm start` | Build de producción y servidor optimizado |
 | `npm run typecheck` | Chequeo de tipos TypeScript |
-| `npm run test:domain` | Pruebas automáticas de la lógica de negocio (stock, precios, intérprete, reglas) |
+| `npm run test:domain` | Pruebas automáticas de la lógica de negocio (stock, precios, intérprete, reglas, operaciones en lote, preparación, reparto, reposición, CSV) |
 
 Para volver a los datos iniciales: **Configuración → Restaurar datos demo**.
 
@@ -31,14 +31,20 @@ Para volver a los datos iniciales: **Configuración → Restaurar datos demo**.
 
 **Panel de administración** (`/admin`)
 - **Dashboard**: indicadores del día, gráfico de 7 días, últimos pedidos, alertas (stock, pedidos para revisar) y accesos rápidos.
-- **Pedidos**: tabla con filtros (estado, cliente, fecha, medio, número), búsqueda y orden. El detalle permite editar productos, cantidades y precios, aplicar descuentos, cambiar estados, reservar o liberar stock, sumar notas y adjuntos, y ver el historial de cambios.
+- **Pedidos**: tabla con filtros (estado, cliente, fecha, medio, número), búsqueda y orden. Selección múltiple para cambiar estados en lote (con los mismos efectos de stock y confirmaciones que uno por uno) e imprimir documentos; exportación a CSV de lo filtrado. El detalle permite editar productos, cantidades y precios, aplicar descuentos, cambiar estados, reservar o liberar stock, sumar notas y adjuntos, y ver el historial de cambios.
 - **Cargar pedido**: carga **manual**, **texto pegado** (intérprete local por reglas) y **foto/archivo** (vista previa sin OCR). Los tres caminos terminan en la misma revisión y en **“Revisar y crear pedido”**.
 - **Productos**: alta, edición, desactivación y baja; presentaciones con equivalencias (unidad, caja x12, pack x6), foto opcional e historial de precios.
 - **Clientes**: ficha, perfil con métricas (total, promedio, frecuencia, productos habituales), historial y **Repetir pedido** con precios vigentes.
-- **Inventario**: stock físico, reservado y disponible; ingresos, egresos y ajustes; registro de movimientos.
+- **Inventario**: stock físico, reservado y disponible; ingresos, egresos y ajustes; registro de movimientos. Pestaña **Reposición**: qué comprar y cuánto, en bultos, con costo estimado, CSV e impresión.
 - **Listas de precios**: ajuste general por lista más precios propios por producto, asignación a clientes y comparación entre listas.
 - **Historial**: todos los eventos con fecha y hora, con filtros.
 - **Configuración**: datos y logo de la distribuidora, categorías, unidades, reglas de pedidos, exportación y restauración de datos.
+
+**Documentos imprimibles** (`/imprimir`, para imprimir o guardar como PDF)
+- **Remito** por pedido (con o sin precios), con firmas de entrega y recepción. Usa los precios y nombres guardados en el pedido.
+- **Hoja de preparación**: consolida los productos de varios pedidos por categoría, con casilla de control y aviso si el stock físico no alcanza.
+- **Hoja de reparto**: paradas agrupadas por localidad, con dirección, teléfono, bultos, importe y espacio para firma.
+- **Sugerencia de reposición**: productos en el mínimo o por debajo, contando lo comprometido en pedidos abiertos sin reserva. Objetivo: el mayor entre 2 × mínimo y lo vendido en 30 días, redondeado al bulto de compra.
 
 **Portal de compradores** (`/portal`, o el enlace directo `/portal/<id-cliente>`)
 - Inicio con búsqueda, categorías, productos comprados antes y destacados; catálogo con el precio de **ese** cliente; carrito; confirmación con número de pedido; historial y **repetir pedido**.
@@ -66,12 +72,12 @@ src/
   lib/
     domain/      types.ts (modelo = futuras tablas), constants.ts (estados, transiciones)
     services/    lógica de negocio pura, sin React:
-                 orders, inventory, pricing, validation, parser, catalog, stats, portal, audit
+                 orders, operations, inventory, pricing, validation, parser, catalog, stats, portal, audit
     data/        seed.ts (datos demo), repository.ts (persistencia)
     store/       StoreProvider (estado de React + persistencia)
     utils/       formato, ids, archivos
   components/    UI reutilizable (ui/), editor de ítems, buscador de productos, portal/
-  app/           rutas: /admin/*, /portal/*
+  app/           rutas: /admin/*, /portal/*, /imprimir (documentos)
 scripts/domain-tests.ts   pruebas de la lógica
 ```
 

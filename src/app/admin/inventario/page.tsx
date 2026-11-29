@@ -1,28 +1,30 @@
 "use client";
 
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, SlidersHorizontal, Warehouse } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, Download, Printer, SlidersHorizontal, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ProductThumb, StockBadge } from "@/components/domain";
 import { Modal } from "@/components/ui/Modal";
-import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, SearchInput, Select, Stat, Tabs, Textarea, cx } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, PageHeader, SearchInput, Select, Stat, Tabs, Textarea, cx } from "@/components/ui/primitives";
 import { MOVEMENT_LABEL } from "@/lib/domain/constants";
 import type { MovementType, Product } from "@/lib/domain/types";
 import { applyMovement, available, stockLevel } from "@/lib/services/inventory";
+import { restockSuggestions, type RestockRow } from "@/lib/services/operations";
 import { useStore } from "@/lib/store/StoreProvider";
-import { fmtDateTime, fmtMoney0, fmtNum, orderCode } from "@/lib/utils/format";
+import { downloadCSV } from "@/lib/utils/csv";
+import { dayKey, fmtDateTime, fmtMoney0, fmtNum, orderCode } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
 
 type ManualType = "ingreso" | "egreso" | "ajuste";
 
-function MovementForm({ product, onClose }: { product: Product; onClose: () => void }) {
+function MovementForm({ product, onClose, suggest }: { product: Product; onClose: () => void; suggest?: { presentationId: string; qty: number } }) {
   const { mutate } = useStore();
   const [type, setType] = useState<ManualType>("ingreso");
-  const [qty, setQty] = useState<number | "">("");
+  const [qty, setQty] = useState<number | "">(suggest?.qty ?? "");
   const [counted, setCounted] = useState<number | "">(product.stock);
   const [note, setNote] = useState("");
-  const [presId, setPresId] = useState(product.presentations.find((p) => p.factor === 1)?.id ?? product.presentations[0].id);
+  const [presId, setPresId] = useState(suggest?.presentationId ?? product.presentations.find((p) => p.factor === 1)?.id ?? product.presentations[0].id);
   const pres = product.presentations.find((p) => p.id === presId)!;
   const units = type === "ajuste" ? Number(counted) - product.stock : Number(qty || 0) * pres.factor;
   const error =
@@ -41,8 +43,11 @@ function MovementForm({ product, onClose }: { product: Product; onClose: () => v
           : "";
   const submit = () => {
     if (error) return;
-    const r = mutate((d) => applyMovement(d, product.id, type, units, { note: note.trim() || undefined }), "Movimiento registrado");
-    if (r !== undefined) onClose();
+    const r = mutate((d) => {
+      applyMovement(d, product.id, type, units, { note: note.trim() || undefined });
+      return true;
+    }, "Movimiento registrado");
+    if (r) onClose();
   };
   return (
     <Modal
@@ -107,15 +112,110 @@ function MovementForm({ product, onClose }: { product: Product; onClose: () => v
   );
 }
 
+function RestockPanel({ rows, onMove }: { rows: RestockRow[]; onMove: (r: RestockRow) => void }) {
+  const exportCsv = () =>
+    downloadCSV(
+      `reposicion-${dayKey(new Date())}.csv`,
+      ["Código", "Producto", "Marca", "Disponible", "Comprometido sin reservar", "Mínimo", "Vendido 30 días", "Pedir (bultos)", "Presentación", "Pedir (unidades)", "Costo estimado"],
+      rows.map((r) => [r.product.sku, `${r.product.name} ${r.product.size}`.trim(), r.product.brand, r.available, r.pending, r.product.minStock, r.demand, r.purchase.qty, r.purchase.name, r.suggestedUnits, r.suggestedUnits * r.product.cost]),
+    );
+  const cost = rows.reduce((s, r) => s + r.suggestedUnits * r.product.cost, 0);
+  return (
+    <Card padded={false}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-line-2 p-4">
+        <p className="min-w-0 flex-1 text-[13px] text-ink-3">
+          Productos que quedan en el mínimo o por debajo, contando lo comprometido en pedidos abiertos. Objetivo: el mayor entre 2 × mínimo y lo vendido en 30 días, redondeado al bulto de compra.
+        </p>
+        {rows.length > 0 && (
+          <>
+            <span className="text-[13px] text-ink-3">
+              Costo estimado <b className="tabular text-ink">{fmtMoney0(cost)}</b>
+            </span>
+            <Button size="sm" onClick={exportCsv} icon={<Download className="h-3.5 w-3.5" />}>
+              CSV
+            </Button>
+            <LinkButton size="sm" href="/imprimir?tipo=reposicion" icon={<Printer className="h-3.5 w-3.5" />}>
+              Imprimir
+            </LinkButton>
+          </>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState icon={<Boxes className="h-5 w-5" />} title="No hay nada para reponer" description="Todos los productos activos están por encima del stock mínimo." />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-b border-line-2 bg-surface-2 text-left text-[12px] text-ink-3">
+                <th className="px-4 py-2.5 font-medium">Producto</th>
+                <th className="px-3 py-2.5 text-right font-medium">Disponible</th>
+                <th className="px-3 py-2.5 text-right font-medium" title="Pedidos abiertos que todavía no reservaron stock">
+                  Sin reservar
+                </th>
+                <th className="px-3 py-2.5 text-right font-medium">Mínimo</th>
+                <th className="px-3 py-2.5 text-right font-medium">Vendido 30 d</th>
+                <th className="px-3 py-2.5 font-medium">Pedir</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.product.id} className="border-b border-line-2 last:border-0 hover:bg-surface-2">
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-3">
+                      <ProductThumb product={r.product} size={30} />
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {r.product.name} <span className="font-normal text-ink-3">{r.product.size}</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-ink-3">{r.product.sku}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className={cx("tabular px-3 py-2.5 text-right font-semibold", r.available <= 0 ? "text-bad" : "text-warn")}>{fmtNum(r.available)}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-ink-3">{r.pending ? `−${fmtNum(r.pending)}` : "—"}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-ink-3">{fmtNum(r.product.minStock)}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-ink-3">{fmtNum(r.demand)}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="font-semibold">
+                      {fmtNum(r.purchase.qty)} × {r.purchase.name}
+                    </span>
+                    {r.purchase.factor > 1 && (
+                      <span className="block text-[12px] text-ink-3">
+                        {fmtNum(r.suggestedUnits)} {r.product.baseUnit}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <Button size="sm" onClick={() => onMove(r)}>
+                      Registrar ingreso
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function InventoryPage() {
   const db = useStore().db;
   const sp = useSearchParams();
-  const [tab, setTab] = useState<"stock" | "movimientos">("stock");
+  const [tab, setTab] = useState<"stock" | "reposicion" | "movimientos">(sp.get("tab") === "reposicion" ? "reposicion" : "stock");
+  const restock = useMemo(() => restockSuggestions(db), [db]);
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [level, setLevel] = useState(sp.get("nivel") ?? "");
   const [cat, setCat] = useState("");
   const [moveType, setMoveType] = useState("");
   const [editing, setEditing] = useState<Product | null>(null);
+  const [suggest, setSuggest] = useState<{ presentationId: string; qty: number } | undefined>();
+  const openMove = (p: Product, s?: { presentationId: string; qty: number }) => {
+    setSuggest(s);
+    setEditing(p);
+  };
 
   const rows = useMemo(() => {
     const t = norm(q);
@@ -166,11 +266,14 @@ function InventoryPage() {
         className="mb-4"
         items={[
           { value: "stock", label: "Stock actual" },
+          { value: "reposicion", label: "Reposición", count: restock.length },
           { value: "movimientos", label: "Movimientos", count: db.movements.length },
         ]}
       />
 
-      {tab === "stock" ? (
+      {tab === "reposicion" ? (
+        <RestockPanel rows={restock} onMove={(r) => openMove(r.product, { presentationId: r.product.presentations.find((x) => x.name === r.purchase.name && x.factor === r.purchase.factor)?.id ?? r.product.presentations[0].id, qty: r.purchase.qty })} />
+      ) : tab === "stock" ? (
         <Card padded={false}>
           <div className="grid gap-3 border-b border-line-2 p-4 sm:grid-cols-[1fr_200px_200px]">
             <SearchInput value={q} onChange={setQ} placeholder="Buscar producto o código" />
@@ -230,7 +333,7 @@ function InventoryPage() {
                           <StockBadge product={p} />
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          <Button size="sm" onClick={() => setEditing(p)}>
+                          <Button size="sm" onClick={() => openMove(p)}>
                             Movimiento
                           </Button>
                         </td>
@@ -251,7 +354,7 @@ function InventoryPage() {
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <StockBadge product={p} />
-                      <button onClick={() => setEditing(p)} className="text-[12px] font-medium text-accent">
+                      <button onClick={() => openMove(p)} className="text-[12px] font-medium text-accent">
                         Movimiento
                       </button>
                     </div>
@@ -322,7 +425,7 @@ function InventoryPage() {
           </div>
         </Card>
       )}
-      {editing && <MovementForm product={db.products.find((p) => p.id === editing.id)!} onClose={() => setEditing(null)} />}
+      {editing && <MovementForm product={db.products.find((p) => p.id === editing.id)!} onClose={() => setEditing(null)} suggest={suggest} />}
     </>
   );
 }

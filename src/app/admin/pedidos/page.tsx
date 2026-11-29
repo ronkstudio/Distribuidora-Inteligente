@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, ArrowDownUp, ClipboardList, FilePlus2, FilterX } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, ClipboardList, Download, FilePlus2, FilterX } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
+import { BulkOrderBar } from "@/components/BulkOrderBar";
 import { StatusBadge } from "@/components/domain";
 import { Button, Card, EmptyState, Input, LinkButton, PageHeader, SearchInput, Select, cx } from "@/components/ui/primitives";
 import { CHANNEL_LABEL, STATUS_LABEL } from "@/lib/domain/constants";
@@ -12,6 +13,7 @@ import { orderTotals } from "@/lib/services/pricing";
 import { orderWarnings } from "@/lib/services/validation";
 import { useDb } from "@/lib/store/StoreProvider";
 import { dayKey, fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
+import { downloadCSV } from "@/lib/utils/csv";
 import { norm } from "@/lib/utils/id";
 
 const GROUPS: Record<string, { label: string; statuses: Order["status"][] }> = {
@@ -33,6 +35,8 @@ function OrdersPage() {
   const [to, setTo] = useState("");
   const [onlyWarnings, setOnlyWarnings] = useState(false);
   const [sort, setSort] = useState<"fecha_desc" | "fecha_asc" | "total_desc" | "total_asc">("fecha_desc");
+  const [selected, setSelected] = useState<string[]>([]);
+  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   const clientName = (id: string) => db.clients.find((c) => c.id === id)?.name ?? "—";
 
@@ -89,6 +93,21 @@ function OrdersPage() {
     router.replace("/admin/pedidos");
   };
   const total = rows.reduce((s, r) => s + (r.o.status === "cancelado" ? 0 : r.totals.total), 0);
+  // Solo se conservan seleccionados los pedidos visibles con los filtros actuales.
+  const visibleSel = selected.filter((id) => rows.some((r) => r.o.id === id));
+  const allSel = rows.length > 0 && visibleSel.length === rows.length;
+  const toggleAll = () => setSelected(allSel ? [] : rows.map((r) => r.o.id));
+
+  const exportCsv = () => {
+    downloadCSV(
+      `pedidos-${dayKey(new Date())}.csv`,
+      ["Pedido", "Fecha", "Cliente", "CUIT", "Localidad", "Medio", "Estado", "Productos", "Bultos", "Subtotal", "Descuento %", "Descuento", "Total", "Observaciones"],
+      rows.map(({ o, totals }) => {
+        const c = db.clients.find((x) => x.id === o.clientId);
+        return [orderCode(o.number), fmtDateTime(o.createdAt), c?.name ?? "", c?.cuit ?? "", c?.city ?? "", CHANNEL_LABEL[o.channel], STATUS_LABEL[o.status], o.items.length, totals.units, totals.subtotal, o.discountPct, totals.discount, totals.total, o.notes];
+      }),
+    );
+  };
   const counts = useMemo(() => Object.fromEntries(ORDER_STATUSES.map((s) => [s, db.orders.filter((o) => o.status === s).length])), [db.orders]);
 
   return (
@@ -97,9 +116,14 @@ function OrdersPage() {
         title="Pedidos"
         description={`${db.orders.length} pedidos registrados`}
         actions={
-          <LinkButton href="/admin/cargar" variant="primary" icon={<FilePlus2 className="h-4 w-4" />}>
-            Cargar pedido
-          </LinkButton>
+          <>
+            <Button onClick={exportCsv} disabled={rows.length === 0} icon={<Download className="h-4 w-4" />}>
+              Exportar CSV
+            </Button>
+            <LinkButton href="/admin/cargar" variant="primary" icon={<FilePlus2 className="h-4 w-4" />}>
+              Cargar pedido
+            </LinkButton>
+          </>
         }
       />
 
@@ -179,6 +203,10 @@ function OrdersPage() {
                 <option value="total_asc">Menor importe</option>
               </select>
             </div>
+            <label className="flex items-center gap-2 text-[13px] text-ink-2 lg:hidden">
+              <input type="checkbox" checked={allSel} onChange={toggleAll} className="h-4 w-4 accent-[var(--color-accent)]" />
+              Seleccionar todos
+            </label>
             <span className="ml-auto text-[13px] text-ink-3">
               {rows.length} resultados · <span className="tabular font-medium text-ink-2">{fmtMoney(total)}</span>
             </span>
@@ -198,7 +226,10 @@ function OrdersPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-line-2 bg-surface-2 text-left text-[12px] text-ink-3">
-                    <th className="px-4 py-2.5 font-medium">Pedido</th>
+                    <th className="w-10 py-2.5 pl-4">
+                      <input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="Seleccionar todos" className="h-4 w-4 accent-[var(--color-accent)]" />
+                    </th>
+                    <th className="px-3 py-2.5 font-medium">Pedido</th>
                     <th className="px-3 py-2.5 font-medium">Cliente</th>
                     <th className="px-3 py-2.5 font-medium">Fecha y hora</th>
                     <th className="px-3 py-2.5 font-medium">Medio</th>
@@ -210,9 +241,12 @@ function OrdersPage() {
                 </thead>
                 <tbody>
                   {rows.map(({ o, totals, warnings }) => (
-                    <tr key={o.id} className="cursor-pointer border-b border-line-2 last:border-0 hover:bg-surface-2" onClick={() => router.push(`/admin/pedidos/${o.id}`)}>
-                      <td className="px-4 py-3">
-                        <span className="font-mono text-[13px] font-medium">{orderCode(o.number)}</span>
+                    <tr key={o.id} className={cx("cursor-pointer border-b border-line-2 last:border-0 hover:bg-surface-2", visibleSel.includes(o.id) && "bg-accent-soft")} onClick={() => router.push(`/admin/pedidos/${o.id}`)}>
+                      <td className="w-10 py-3 pl-4" onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" checked={visibleSel.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`Seleccionar ${orderCode(o.number)}`} className="h-4 w-4 accent-[var(--color-accent)]" />
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="font-mono text-[13px] font-medium whitespace-nowrap">{orderCode(o.number)}</span>
                       </td>
                       <td className="px-3 py-3 font-medium">{clientName(o.clientId)}</td>
                       <td className="px-3 py-3 whitespace-nowrap text-ink-3">{fmtDateTime(o.createdAt)}</td>
@@ -242,8 +276,11 @@ function OrdersPage() {
             </div>
             <ul className="divide-y divide-line-2 lg:hidden">
               {rows.map(({ o, totals, warnings }) => (
-                <li key={o.id}>
-                  <Link href={`/admin/pedidos/${o.id}`} className="block px-4 py-3">
+                <li key={o.id} className={cx("flex items-start", visibleSel.includes(o.id) && "bg-accent-soft")}>
+                  <label className="flex items-center py-3.5 pr-1 pl-4">
+                    <input type="checkbox" checked={visibleSel.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`Seleccionar ${orderCode(o.number)}`} className="h-4 w-4 accent-[var(--color-accent)]" />
+                  </label>
+                  <Link href={`/admin/pedidos/${o.id}`} className="block min-w-0 flex-1 py-3 pr-4 pl-2">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{clientName(o.clientId)}</p>
@@ -271,6 +308,12 @@ function OrdersPage() {
           </>
         )}
       </Card>
+      {visibleSel.length > 0 && (
+        <>
+          <div className="h-24" aria-hidden />
+          <BulkOrderBar ids={visibleSel} onClear={() => setSelected([])} />
+        </>
+      )}
     </>
   );
 }

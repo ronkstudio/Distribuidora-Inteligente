@@ -9,12 +9,15 @@ interface StoreCtx {
   db: Database;
   /**
    * Ejecuta una mutación sobre una copia de la base, la persiste y actualiza la UI.
-   * Devuelve el resultado de `fn`, o `undefined` si falló (el error se muestra como aviso).
+   * Devuelve el resultado de `fn` (o `true` si `fn` no devuelve nada), y `undefined` si falló
+   * (el error se muestra como aviso). Así `if (mutate(...))` siempre distingue éxito de error.
    */
-  mutate: <T>(fn: (draft: Database) => T, successMessage?: string) => T | undefined;
+  mutate: <T>(fn: (draft: Database) => T, successMessage?: string) => MutateResult<T> | undefined;
   reset: () => void;
   repo: DataRepository;
 }
+
+export type MutateResult<T> = [T] extends [void] ? true : T;
 
 const Ctx = createContext<StoreCtx | null>(null);
 
@@ -38,7 +41,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const mutate = useCallback(
-    <T,>(fn: (draft: Database) => T, successMessage?: string): T | undefined => {
+    <T,>(fn: (draft: Database) => T, successMessage?: string): MutateResult<T> | undefined => {
       const repo = repoRef.current;
       const current = dbRef.current;
       if (!repo || !current) return undefined;
@@ -49,7 +52,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dbRef.current = draft;
         setDb(draft);
         if (successMessage) toast.success(successMessage);
-        return result;
+        return (result === undefined ? true : result) as MutateResult<T>;
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Ocurrió un error inesperado");
         return undefined;

@@ -107,3 +107,44 @@ input[type="number"]::-webkit-outer-spin-button {
     animation: none;
   }
 }
+
+/* ---------- Documentos imprimibles ---------- */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+.print-sheet {
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  background: #fff;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .print-sheet {
+    max-width: none;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-break {
+    break-after: page;
+  }
+  .print-avoid {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
