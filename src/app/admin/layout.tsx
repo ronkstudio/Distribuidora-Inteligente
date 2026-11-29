@@ -24,16 +24,16 @@ import { cx } from "@/components/ui/primitives";
 import { useDb } from "@/lib/store/StoreProvider";
 import { stockLevel } from "@/lib/services/inventory";
 
-const NAV = [
+const NAV: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; badge?: "orders" | "stock"; group?: string }[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/pedidos", label: "Pedidos", icon: ClipboardList, badge: "orders" as const },
   { href: "/admin/cargar", label: "Cargar pedido", icon: FilePlus2 },
-  { href: "/admin/productos", label: "Productos", icon: Package },
-  { href: "/admin/clientes", label: "Clientes", icon: Users },
-  { href: "/admin/cobranzas", label: "Cobranzas", icon: Wallet },
   { href: "/admin/inventario", label: "Inventario", icon: Warehouse, badge: "stock" as const },
+  { href: "/admin/clientes", label: "Clientes", icon: Users, group: "Comercial" },
+  { href: "/admin/cobranzas", label: "Cobranzas", icon: Wallet },
+  { href: "/admin/productos", label: "Productos", icon: Package },
   { href: "/admin/listas", label: "Listas de precios", icon: Tags },
-  { href: "/admin/reportes", label: "Reportes", icon: BarChart3 },
+  { href: "/admin/reportes", label: "Reportes", icon: BarChart3, group: "Gestión" },
   { href: "/admin/historial", label: "Historial", icon: History },
   { href: "/admin/configuracion", label: "Configuración", icon: Settings },
 ];
@@ -58,8 +58,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           const active = n.exact ? here === n.href : here.startsWith(n.href);
           const count = n.badge === "orders" ? pending : n.badge === "stock" ? stockAlerts : 0;
           return (
+            <div key={n.href}>
+            {n.group && <p className="px-3 pt-4 pb-1 text-[10px] font-semibold tracking-wider text-white/35 uppercase">{n.group}</p>}
             <Link
-              key={n.href}
               href={n.href}
               onClick={onNavigate}
               className={cx(
@@ -74,6 +75,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 <span className={cx("rounded-full px-1.5 text-[11px] font-semibold tabular", n.badge === "stock" ? "bg-[#f59e0b]/20 text-[#fcd34d]" : "bg-white/15 text-white")}>{count}</span>
               )}
             </Link>
+            </div>
           );
         })}
       </nav>
