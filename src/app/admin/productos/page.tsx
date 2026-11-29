@@ -1,11 +1,12 @@
 "use client";
 
-import { History, MoreHorizontal, Package, Pencil, Plus, Power, Percent, Trash2 } from "lucide-react";
+import { History, MoreHorizontal, Package, Pencil, Plus, Power, Percent, Trash2, FileSpreadsheet } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ProductThumb, StockBadge, StockText } from "@/components/domain";
 import { ProductForm } from "@/components/ProductForm";
 import { BulkPriceModal } from "@/components/BulkPriceModal";
+import { ImportProductsModal } from "@/components/ImportProductsModal";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, Select, cx } from "@/components/ui/primitives";
 import type { Product } from "@/lib/domain/types";
@@ -27,6 +28,7 @@ function ProductsPage() {
   const [historyOf, setHistoryOf] = useState<Product | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [bulkPrice, setBulkPrice] = useState(false);
+  const [importing, setImporting] = useState(false);
   const showCost = db.settings.display.showCostInProducts;
   const catName = (id: string) => db.categories.find((c) => c.id === id)?.name ?? "—";
 
@@ -103,6 +105,9 @@ function ProductsPage() {
         description={`${db.products.filter((p) => p.active).length} activos · ${db.categories.length} categorías`}
         actions={
           <>
+            <Button icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => setImporting(true)}>
+              Importar / exportar
+            </Button>
             <Button icon={<Percent className="h-4 w-4" />} onClick={() => setBulkPrice(true)}>
               Actualizar precios
             </Button>
@@ -242,6 +247,7 @@ function ProductsPage() {
           </table>
         )}
       </Modal>
+      {importing && <ImportProductsModal onClose={() => setImporting(false)} />}
       {bulkPrice && <BulkPriceModal visibleIds={rows.filter((p) => p.active).map((p) => p.id)} onClose={() => setBulkPrice(false)} />}
     </>
   );

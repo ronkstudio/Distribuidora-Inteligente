@@ -11,6 +11,7 @@ import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
+import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
 import { normalize } from "../src/lib/data/repository.ts";
 import { round2 } from "../src/lib/utils/format.ts";
@@ -221,6 +222,23 @@ console.log("Clientes para contactar");
   const sig = reorderSignals(d5);
   ok(sig.some((s) => s.clientId === "cli_elsol" && s.kind === "atrasado"), "cliente semanal sin pedir hace 16 días: atrasado");
   ok(!sig.some((s) => s.clientId === "cli_donpedro"), "no avisa a quien tiene un pedido abierto");
+}
+console.log("Importación de productos (CSV)");
+{
+  const d6 = createSeedDatabase();
+  ok(parseNumber("$ 1.234,56") === 1234.56 && parseNumber("1234.56") === 1234.56 && parseNumber("1.500") === 1500, "números en formato argentino y anglosajón");
+  const before = d6.products.find((p) => p.sku === "ALM-001")!;
+  const stock0 = before.stock;
+  const csv = 'Código;Nombre;Categoría;Precio;Stock;Unidades por bulto\nALM-001;Aceite de girasol;Almacén;"2.990,00";999;12\nINF-001;Té negro;Infusiones;1450;120;20\nX-1;Sin categoría;;100;;\nINF-001;Repetido;Almacén;1;;';
+  const plan = planImport(d6, csv);
+  ok(plan.rows.map((r) => r.action).join(",") === "actualizar,crear,error,error", "plan: actualiza, crea y marca errores (sin categoría, código repetido)");
+  const r = applyImport(d6, csv);
+  ok(r.created === 1 && r.updated === 1 && r.skipped === 2, "aplica solo las filas válidas");
+  ok(before.price === 2990 && before.stock === stock0, "actualiza el precio y no toca el stock existente");
+  const nuevo = d6.products.find((p) => p.sku === "INF-001")!;
+  ok(nuevo.stock === 120 && nuevo.presentations.some((p) => p.factor === 20) && d6.categories.some((c) => c.name === "Infusiones"), "producto nuevo con stock inicial, bulto y categoría creada");
+  const round = planImport(d6, toCSV([...CSV_COLUMNS], catalogCsvRows(d6)).slice(1));
+  ok(round.rows.length === d6.products.length && round.rows.every((x) => x.action === "actualizar" && x.changes.filter((c) => !c.startsWith("(")).length === 0), "exportar e importar sin cambios no modifica nada");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 
