@@ -54,7 +54,7 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title="Reportes"
-        description="Ventas, márgenes y clientes del período. Incluye pedidos en curso; no incluye cancelados."
+        description="Ventas, márgenes y clientes del período. Cuentan los pedidos confirmados, en curso y entregados; no los que esperan revisión ni los cancelados."
         actions={
           <Select value={preset} onChange={(e) => setPreset(e.target.value as Preset)} aria-label="Período" className="!w-auto">
             {PRESETS.map((p) => (

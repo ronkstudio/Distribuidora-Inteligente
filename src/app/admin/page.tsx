@@ -28,6 +28,7 @@ import { useDb } from "@/lib/store/StoreProvider";
 import { available } from "@/lib/services/inventory";
 import { orderTotals } from "@/lib/services/pricing";
 import { receivables } from "@/lib/services/accounts";
+import { isDeliveryOverdue } from "@/lib/services/delivery";
 import { dashboardStats } from "@/lib/services/stats";
 import { fmtDateTime, fmtMoney, fmtMoney0, fmtShort, orderCode } from "@/lib/utils/format";
 import { orderHref } from "@/lib/routes";
@@ -42,7 +43,11 @@ export default function Dashboard() {
   const todayRaw = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1);
 
+  const overdue = db.orders.filter((o) => isDeliveryOverdue(o)).length;
   const alerts: { tone: "red" | "orange"; icon: React.ReactNode; text: React.ReactNode; href: string }[] = [
+    ...(overdue
+      ? [{ tone: "red" as const, icon: <Truck className="h-4 w-4" />, text: <><b>{overdue} {overdue === 1 ? "pedido" : "pedidos"}</b> con la fecha de entrega vencida: reprogramar o entregar</>, href: "/admin/pedidos/?entrega=vencida" }]
+      : []),
     ...s.outOfStock.map((p) => ({ tone: "red" as const, icon: <PackageX className="h-4 w-4" />, text: <>Agotado: <b>{p.name} {p.size}</b></>, href: `/admin/inventario/?q=${encodeURIComponent(p.sku)}` })),
     ...s.lowStock.map((p) => ({
       tone: "orange" as const,

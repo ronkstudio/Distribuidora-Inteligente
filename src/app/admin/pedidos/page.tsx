@@ -10,7 +10,7 @@ import { Button, Card, EmptyState, Input, LinkButton, PageHeader, SearchInput, S
 import { CHANNEL_LABEL, CHANNEL_SHORT, STATUS_LABEL } from "@/lib/domain/constants";
 import { ORDER_CHANNELS, ORDER_STATUSES, type Order } from "@/lib/domain/types";
 import { orderTotals } from "@/lib/services/pricing";
-import { fmtDeliveryDay } from "@/lib/services/delivery";
+import { fmtDeliveryDay, isDeliveryOverdue } from "@/lib/services/delivery";
 import { orderWarnings } from "@/lib/services/validation";
 import { useDb } from "@/lib/store/StoreProvider";
 import { dayKey, fmtDateTime, fmtMoney, fmtShort, orderCode } from "@/lib/utils/format";
@@ -63,7 +63,9 @@ function OrdersPage() {
       if (delivery) {
         const tomorrow = dayKey(new Date(Date.now() + 86400000));
         if (o.status === "cancelado") return false;
-        if (delivery === "sin_fecha" ? !!o.deliveryDate || o.status === "entregado" : o.deliveryDate !== (delivery === "hoy" ? today : tomorrow)) return false;
+        if (delivery === "vencida") {
+          if (!isDeliveryOverdue(o, today)) return false;
+        } else if (delivery === "sin_fecha" ? !!o.deliveryDate || o.status === "entregado" : o.deliveryDate !== (delivery === "hoy" ? today : tomorrow)) return false;
       }
       if (onlyWarnings && warnings.length === 0) return false;
       if (q) {
@@ -195,6 +197,7 @@ function OrdersPage() {
             <option value="">Cualquier entrega</option>
             <option value="hoy">Se entregan hoy</option>
             <option value="manana">Se entregan mañana</option>
+            <option value="vencida">Entrega vencida</option>
             <option value="sin_fecha">Abiertos sin fecha</option>
           </Select>
           {range === "rango" && (
@@ -265,7 +268,10 @@ function OrdersPage() {
                       </td>
                       <td className="px-3 py-3 font-medium">{clientName(o.clientId)}</td>
                       <td className="px-3 py-3 whitespace-nowrap text-ink-3">{fmtShort(o.createdAt)}</td>
-                      <td className="px-3 py-3 whitespace-nowrap text-ink-3">{o.deliveryDate && o.status !== "cancelado" ? fmtDeliveryDay(o.deliveryDate) : "—"}</td>
+                      <td className={cx("px-3 py-3 whitespace-nowrap", isDeliveryOverdue(o) ? "font-medium text-bad" : "text-ink-3")} title={isDeliveryOverdue(o) ? "Fecha de entrega vencida: reprogramar o entregar" : undefined}>
+                        {o.deliveryDate && o.status !== "cancelado" ? fmtDeliveryDay(o.deliveryDate) : "—"}
+                        {isDeliveryOverdue(o) && <span className="ml-1 text-[11px]">· vencida</span>}
+                      </td>
                       <td className="px-3 py-3 whitespace-nowrap text-ink-3">{CHANNEL_SHORT[o.channel]}</td>
                       <td className="tabular px-3 py-3 text-right">{o.items.length}</td>
                       <td className="tabular px-3 py-3 text-right font-medium">{fmtMoney(totals.total)}</td>

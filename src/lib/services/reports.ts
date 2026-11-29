@@ -1,12 +1,15 @@
 /**
  * Reportes de ventas: qué se vende, a quién y con qué margen.
- * Venta = pedido no cancelado creado en el período (incluye los que están en curso).
+ * Venta = pedido revisado (confirmado, en preparación, listo o entregado) creado en el período.
+ * Los recibidos o pendientes de revisión todavía no son venta: pueden cambiar o cancelarse.
  * El margen usa el costo guardado en cada ítem; si un ítem viejo no lo tiene, se usa
  * el costo actual del producto y el reporte lo indica como estimado.
  */
-import type { Database, ID, Order, OrderChannel } from "../domain/types.ts";
+import type { Database, ID, Order, OrderChannel, OrderStatus } from "../domain/types.ts";
 import { dayKey, round2 } from "../utils/format.ts";
 import { itemSubtotal, orderTotals } from "./pricing.ts";
+
+const SOLD: OrderStatus[] = ["confirmado", "en_preparacion", "listo", "entregado"];
 
 export interface Period {
   from: Date;
@@ -37,7 +40,7 @@ const agg = (): Agg => ({ amount: 0, cost: 0, units: 0, orders: new Set() });
 export function salesReport(db: Database, period: Period) {
   const inPeriod = (o: Order) => {
     const t = new Date(o.createdAt).getTime();
-    return o.status !== "cancelado" && t >= period.from.getTime() && t <= period.to.getTime();
+    return SOLD.includes(o.status) && t >= period.from.getTime() && t <= period.to.getTime();
   };
   const orders = db.orders.filter(inPeriod);
   let estimatedCost = false;

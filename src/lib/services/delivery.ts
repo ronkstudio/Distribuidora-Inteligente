@@ -92,3 +92,8 @@ export function fmtDeadline(iso: string) {
   const d = new Date(iso);
   return `${WEEKDAYS[d.getDay()].toLowerCase()} ${d.getDate()}/${d.getMonth() + 1} a las ${d.getHours()} h`;
 }
+
+/** Pedido abierto cuya fecha de entrega ya pasó (hay que reprogramarlo o entregarlo). */
+export function isDeliveryOverdue(o: { status: string; deliveryDate?: string }, today = dayKey(new Date())) {
+  return !!o.deliveryDate && o.status !== "entregado" && o.status !== "cancelado" && o.deliveryDate < today;
+}

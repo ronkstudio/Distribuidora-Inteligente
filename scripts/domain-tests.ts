@@ -11,7 +11,7 @@ import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
-import { nextDelivery, saveZone } from "../src/lib/services/delivery.ts";
+import { isDeliveryOverdue, nextDelivery, saveZone } from "../src/lib/services/delivery.ts";
 import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
@@ -216,7 +216,9 @@ console.log("Cobranza y cuenta corriente");
   ok(clientAccount(d4, "cli_test").balance === round2(balBefore + pay.amount), "anular un cobro restituye el saldo");
   const old = JSON.parse(JSON.stringify(createSeedDatabase()));
   delete old.payments;
-  ok(Array.isArray(normalize(old).payments), "datos guardados de la versión anterior se completan sin perderse");
+  delete old.settings.delivery;
+  const migrated = normalize(old);
+  ok(Array.isArray(migrated.payments) && migrated.settings.delivery.zones.length > 0 && migrated.orders.length === old.orders.length, "datos guardados de la versión anterior se completan sin perderse (cobros y zonas)");
 }
 console.log("Clientes para contactar");
 {
@@ -254,6 +256,9 @@ console.log("Reportes");
   const costAtSale = o.items[0].unitCost;
   p.cost = p.cost * 2;
   ok(o.items[0].unitCost === costAtSale, "subir el costo después no cambia el margen de ventas pasadas");
+  const unreviewed = d7.orders.filter((x) => x.status === "recibido" || x.status === "pendiente_revision").map((x) => x.id);
+  ok(unreviewed.length > 0 && r.orders === d7.orders.filter((x) => ["confirmado", "en_preparacion", "listo", "entregado"].includes(x.status) && new Date(x.createdAt).getTime() >= periodFromPreset("30d").from.getTime()).length, "los pedidos sin revisar no cuentan como venta");
+  ok(isDeliveryOverdue({ status: "confirmado", deliveryDate: "2020-01-01" }) && !isDeliveryOverdue({ status: "entregado", deliveryDate: "2020-01-01" }), "entrega vencida solo en pedidos abiertos");
 }
 console.log("Zonas y días de reparto");
 {
