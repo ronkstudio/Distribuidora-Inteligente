@@ -1,6 +1,6 @@
 import { LOCKED_STATUSES, STATUS_LABEL, STATUS_TRANSITIONS } from "../domain/constants.ts";
 import type { Attachment, Database, ID, Order, OrderChannel, OrderItem, OrderStatus } from "../domain/types.ts";
-import { orderCode } from "../utils/format.ts";
+import { orderCode, round2 } from "../utils/format.ts";
 import { nowISO, uid } from "../utils/id.ts";
 import { logAudit } from "./audit.ts";
 import { deductOrderStock, releaseOrderStock, reserveOrderStock } from "./inventory.ts";
@@ -52,6 +52,7 @@ export function buildItem(db: Database, clientId: ID, d: DraftItem): OrderItem {
     quantity: d.quantity,
     unitPrice: typeof d.unitPrice === "number" ? d.unitPrice : listPrice,
     listPrice,
+    unitCost: round2(p.cost * pres.factor),
     productName: `${p.name}${p.size ? ` ${p.size}` : ""}`,
     presentationName: pres.name,
     factor: pres.factor,

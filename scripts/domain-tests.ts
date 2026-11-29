@@ -11,6 +11,7 @@ import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
+import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
 import { normalize } from "../src/lib/data/repository.ts";
@@ -239,6 +240,19 @@ console.log("Importación de productos (CSV)");
   ok(nuevo.stock === 120 && nuevo.presentations.some((p) => p.factor === 20) && d6.categories.some((c) => c.name === "Infusiones"), "producto nuevo con stock inicial, bulto y categoría creada");
   const round = planImport(d6, toCSV([...CSV_COLUMNS], catalogCsvRows(d6)).slice(1));
   ok(round.rows.length === d6.products.length && round.rows.every((x) => x.action === "actualizar" && x.changes.filter((c) => !c.startsWith("(")).length === 0), "exportar e importar sin cambios no modifica nada");
+}
+console.log("Reportes");
+{
+  const d7 = createSeedDatabase();
+  const r = salesReport(d7, periodFromPreset("30d"));
+  const sumProducts = r.products.reduce((s, p) => s + p.amount, 0);
+  ok(r.orders > 0 && Math.abs(sumProducts - r.amount) < 1, "ventas por producto suman el total del período");
+  ok(!r.estimatedCost && r.margin > 0 && r.margin < 1, `margen con costo congelado en cada ítem (${(r.margin * 100).toFixed(1)} %)`);
+  const p = d7.products.find((x) => x.sku === "ALM-003")!;
+  const o = createOrder(d7, { clientId: "cli_kiosco24", channel: "telefono", items: [{ key: "r", productId: p.id, presentationId: p.presentations[0].id, quantity: 1 }] });
+  const costAtSale = o.items[0].unitCost;
+  p.cost = p.cost * 2;
+  ok(o.items[0].unitCost === costAtSale, "subir el costo después no cambia el margen de ventas pasadas");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

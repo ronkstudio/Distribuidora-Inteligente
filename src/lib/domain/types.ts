@@ -127,6 +127,8 @@ export interface OrderItem {
   unitPrice: number;
   /** Precio de lista vigente al momento de cargar el ítem (para detectar cambios manuales). */
   listPrice: number;
+  /** Costo por presentación al momento de cargar el ítem (para el margen). Pedidos viejos: sin dato. */
+  unitCost?: number;
   // Instantáneas para que el histórico no dependa del catálogo actual:
   productName: string;
   presentationName: string;

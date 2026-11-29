@@ -225,7 +225,7 @@ export function EmptyState({ icon, title, description, action }: { icon?: React.
 
 export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { value: T; label: React.ReactNode; icon?: React.ReactNode; count?: number }[]; className?: string }) {
   return (
-    <div className={cx("scroll-thin flex gap-1 overflow-x-auto border-b border-line", className)} role="tablist">
+    <div className={cx("scroll-thin flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line)]", className)} role="tablist">
       {items.map((it) => (
         <button
           key={it.value}
@@ -233,7 +233,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cx(
-            "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
+            "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
             value === it.value ? "border-accent text-ink" : "border-transparent text-ink-3 hover:text-ink-2",
           )}
         >

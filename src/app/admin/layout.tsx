@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   ClipboardList,
   FilePlus2,
   History,
@@ -32,6 +33,7 @@ const NAV = [
   { href: "/admin/cobranzas", label: "Cobranzas", icon: Wallet },
   { href: "/admin/inventario", label: "Inventario", icon: Warehouse, badge: "stock" as const },
   { href: "/admin/listas", label: "Listas de precios", icon: Tags },
+  { href: "/admin/reportes", label: "Reportes", icon: BarChart3 },
   { href: "/admin/historial", label: "Historial", icon: History },
   { href: "/admin/configuracion", label: "Configuración", icon: Settings },
 ];
