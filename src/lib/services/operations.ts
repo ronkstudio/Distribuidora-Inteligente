@@ -3,7 +3,7 @@
  * cambios de estado en lote, hoja de preparación (picking), hoja de reparto
  * y sugerencia de reposición. Lógica pura, sin React.
  */
-import { LOCKED_STATUSES, STATUS_LABEL } from "../domain/constants.ts";
+import { STATUS_LABEL } from "../domain/constants.ts";
 import type { Database, ID, Order, OrderStatus, Product } from "../domain/types.ts";
 import { orderCode } from "../utils/format.ts";
 import { available, baseUnitsByProduct } from "./inventory.ts";
@@ -53,6 +53,29 @@ export function bulkChangeStatus(db: Database, ids: ID[], to: OrderStatus, opts:
   return result;
 }
 
+/**
+ * Faltantes de stock si los pedidos `orders` pasan juntos a `to`.
+ * Reservar (confirmado/preparación/listo) compara contra el disponible; entregar, contra el
+ * disponible más lo que esos mismos pedidos ya tenían reservado. Sin redondear a cero.
+ */
+export function bulkShortages(db: Database, orders: Order[], to: OrderStatus) {
+  const affected =
+    to === "entregado"
+      ? orders.filter((o) => o.stockState !== "deducted")
+      : PREPARABLE.includes(to)
+        ? orders.filter((o) => o.stockState === "none")
+        : [];
+  const own = baseUnitsByProduct(affected.filter((o) => o.stockState === "reserved").flatMap((o) => o.items));
+  const out: { productId: ID; name: string; required: number; available: number; unit: string }[] = [];
+  for (const [pid, required] of baseUnitsByProduct(affected.flatMap((o) => o.items))) {
+    const p = db.products.find((x) => x.id === pid);
+    if (!p) continue;
+    const avail = available(p) + (own.get(pid) ?? 0);
+    if (required > avail) out.push({ productId: pid, name: p.name, required, available: avail, unit: p.baseUnit });
+  }
+  return out;
+}
+
 /** Estados que tiene sentido ofrecer para un conjunto de pedidos (al menos uno puede pasar). */
 export function bulkTargets(db: Database, ids: ID[]): OrderStatus[] {
   const order: OrderStatus[] = ["confirmado", "en_preparacion", "listo", "entregado", "pendiente_revision", "cancelado"];
@@ -75,8 +98,14 @@ export interface PickingRow {
   orders: string[];
 }
 
-/** Pedidos que se pueden preparar: no entregados ni cancelados. */
-export const isPreparable = (o: Order) => !LOCKED_STATUSES.includes(o.status);
+/** Estados revisados y aún no entregados: los únicos que se preparan y se reparten. */
+export const PREPARABLE: OrderStatus[] = ["confirmado", "en_preparacion", "listo"];
+export const isPreparable = (o: Order) => PREPARABLE.includes(o.status);
+
+/** Pedidos elegidos que quedan fuera de preparación/reparto (sin revisar, entregados o cancelados). */
+export function excludedOrders(db: Database, ids: ID[]) {
+  return ids.map((id) => db.orders.find((o) => o.id === id)).filter((o): o is Order => !!o && !isPreparable(o));
+}
 
 /**
  * Consolida los productos de varios pedidos para armarlos juntos en el depósito.
@@ -162,7 +191,7 @@ export interface RestockRow {
   pending: number;
   /** Disponible descontando lo pendiente. */
   projected: number;
-  /** Unidades vendidas en el período (pedidos no cancelados). */
+  /** Unidades vendidas en el período (pedidos confirmados, en curso o entregados). */
   demand: number;
   target: number;
   suggestedUnits: number;
@@ -181,7 +210,8 @@ export function restockSuggestions(db: Database, days = 30, now = Date.now()): R
   const pending = new Map<ID, number>();
   for (const o of db.orders) {
     if (o.status === "cancelado") continue;
-    if (new Date(o.createdAt).getTime() >= since) for (const [pid, u] of baseUnitsByProduct(o.items)) demand.set(pid, (demand.get(pid) ?? 0) + u);
+    // Demanda = ventas revisadas (confirmadas en adelante); lo no revisado no cuenta como venta.
+    if ((isPreparable(o) || o.status === "entregado") && new Date(o.createdAt).getTime() >= since) for (const [pid, u] of baseUnitsByProduct(o.items)) demand.set(pid, (demand.get(pid) ?? 0) + u);
     if (o.status !== "entregado" && o.stockState === "none") for (const [pid, u] of baseUnitsByProduct(o.items)) pending.set(pid, (pending.get(pid) ?? 0) + u);
   }
   const out: RestockRow[] = [];

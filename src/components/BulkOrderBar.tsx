@@ -6,8 +6,7 @@ import { useConfirm } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { STATUS_LABEL } from "@/lib/domain/constants";
 import type { OrderStatus } from "@/lib/domain/types";
-import { baseUnitsByProduct, stockShortages } from "@/lib/services/inventory";
-import { bulkChangeStatus, bulkPreview, bulkTargets } from "@/lib/services/operations";
+import { bulkChangeStatus, bulkPreview, bulkShortages, bulkTargets } from "@/lib/services/operations";
 import { useStore } from "@/lib/store/StoreProvider";
 import { orderCode } from "@/lib/utils/format";
 import { Button, Select } from "./ui/primitives";
@@ -25,17 +24,8 @@ export function BulkOrderBar({ ids, onClear }: { ids: string[]; onClear: () => v
   const apply = async (to: OrderStatus) => {
     const { ok, skip } = bulkPreview(db, ids, to);
     if (!ok.length) return;
-    // Faltantes de stock al reservar o entregar el conjunto (sumando todos los pedidos).
-    const reserving = (to === "en_preparacion" || to === "entregado") && db.settings.orders.autoReserveOnPreparation;
-    const needsStock = ok.filter((o) => (to === "entregado" ? o.stockState !== "deducted" : reserving && o.stockState === "none"));
-    const own = needsStock.filter((o) => o.stockState === "reserved");
-    const shortages = needsStock.length
-      ? stockShortages(
-          db,
-          needsStock.flatMap((o) => o.items),
-        ).map((s) => ({ ...s, available: s.available + own.reduce((n, o) => n + (baseUnitsByProduct(o.items).get(s.productId) ?? 0), 0) }))
-         .filter((s) => s.required > s.available)
-      : [];
+    const shortages = bulkShortages(db, ok, to);
+    const reserving = to === "en_preparacion" && db.settings.orders.autoReserveOnPreparation;
     const yes = await confirm({
       title: `Pasar ${ok.length} ${ok.length === 1 ? "pedido" : "pedidos"} a "${STATUS_LABEL[to]}"`,
       danger: to === "cancelado",
@@ -45,11 +35,11 @@ export function BulkOrderBar({ ids, onClear }: { ids: string[]; onClear: () => v
         <div className="space-y-3">
           <p>{ok.map((o) => orderCode(o.number)).join(", ")}</p>
           {to === "entregado" && <p className="font-medium text-ink">Se descontará el stock definitivamente. No se puede deshacer.</p>}
-          {to === "en_preparacion" && reserving && <p>Se reservará el stock de cada pedido.</p>}
+          {reserving && <p>Se reservará el stock de cada pedido.</p>}
           {to === "cancelado" && <p>Se liberará el stock reservado de los pedidos que lo tengan.</p>}
           {shortages.length > 0 && (
             <div className="rounded-md border border-warn-line bg-warn-soft p-3 text-[13px]">
-              <p className="mb-1 font-medium text-ink">Stock insuficiente para el conjunto:</p>
+              <p className="mb-1 font-medium text-ink">Stock insuficiente para el conjunto (podés continuar y resolverlo después):</p>
               <ul className="space-y-0.5">
                 {shortages.map((s) => (
                   <li key={s.productId}>

@@ -148,3 +148,8 @@ input[type="number"]::-webkit-outer-spin-button {
     print-color-adjust: exact;
   }
 }
+@media print {
+  .print-break:last-child {
+    break-after: auto;
+  }
+}

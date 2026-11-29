@@ -9,7 +9,7 @@ import { parseOrderText } from "../src/lib/services/parser.ts";
 import { orderTotals, priceForClient, setListPrice } from "../src/lib/services/pricing.ts";
 import { checkItems } from "../src/lib/services/validation.ts";
 import { dashboardStats } from "../src/lib/services/stats.ts";
-import { bulkChangeStatus, deliveryRoute, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
+import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
 
 let failed = 0;
@@ -117,9 +117,21 @@ console.log("Operaciones en lote, preparación, reparto y reposición");
   const delivered = d2.orders.find((x) => x.status === "entregado")!;
   const s0 = { stock: p.stock, reserved: p.reserved };
 
-  const pick = pickingList(d2, [a.id, b.id, delivered.id]);
+  const unreviewed = d2.orders.find((x) => x.status === "pendiente_revision")!;
+  const pick = pickingList(d2, [a.id, b.id, delivered.id, unreviewed.id]);
   const row = pick.rows.find((r) => r.productId === p.id)!;
-  ok(pick.orders.length === 2, "preparación excluye pedidos entregados");
+  ok(pick.orders.length === 2, "preparación excluye entregados y pedidos sin revisar");
+  ok(excludedOrders(d2, [a.id, delivered.id, unreviewed.id]).length === 2, "se informan los pedidos excluidos");
+
+  // Faltantes del conjunto: 2 pedidos que juntos superan el disponible, sin redondear a cero.
+  const avail0 = p.stock - p.reserved;
+  const big = createOrder(d2, { clientId: "cli_kiosco24", channel: "telefono", status: "confirmado", items: [{ key: "c", productId: p.id, presentationId: unit.id, quantity: avail0 - 10 }] });
+  const big2 = createOrder(d2, { clientId: "cli_donpedro", channel: "telefono", status: "confirmado", items: [{ key: "d", productId: p.id, presentationId: unit.id, quantity: 20 }] });
+  const sh = bulkShortages(d2, [big, big2], "en_preparacion");
+  ok(sh.length === 1 && sh[0].required === avail0 + 10 && sh[0].available === avail0, "lote: detecta faltante del conjunto");
+  ok(bulkShortages(d2, [big], "en_preparacion").length === 0, "lote: sin faltante si alcanza");
+  d2.orders = d2.orders.filter((x) => x.id !== big.id && x.id !== big2.id);
+  d2.settings.orders.nextOrderNumber -= 2;
   ok(row.totalUnits === 17 && row.byPresentation.length === 2, "preparación consolida 1 caja x12 + 5 unidades = 17");
 
   const r1 = bulkChangeStatus(d2, [a.id, b.id, delivered.id], "en_preparacion");

@@ -42,9 +42,9 @@ Para volver a los datos iniciales: **Configuración → Restaurar datos demo**.
 
 **Documentos imprimibles** (`/imprimir`, para imprimir o guardar como PDF)
 - **Remito** por pedido (con o sin precios), con firmas de entrega y recepción. Usa los precios y nombres guardados en el pedido.
-- **Hoja de preparación**: consolida los productos de varios pedidos por categoría, con casilla de control y aviso si el stock físico no alcanza.
-- **Hoja de reparto**: paradas agrupadas por localidad, con dirección, teléfono, bultos, importe y espacio para firma.
-- **Sugerencia de reposición**: productos en el mínimo o por debajo, contando lo comprometido en pedidos abiertos sin reserva. Objetivo: el mayor entre 2 × mínimo y lo vendido en 30 días, redondeado al bulto de compra.
+- **Hoja de preparación**: consolida los productos de varios pedidos confirmados (los que no se revisaron quedan afuera y se avisa cuáles) por categoría, con casilla de control y aviso si el stock físico no alcanza.
+- **Hoja de reparto**: pedidos confirmados, con las paradas agrupadas por localidad, con dirección, teléfono, bultos, importe y espacio para firma.
+- **Sugerencia de reposición**: productos en el mínimo o por debajo, contando lo comprometido en pedidos abiertos sin reserva. Objetivo: el mayor entre 2 × mínimo y lo vendido en 30 días (pedidos confirmados en adelante), redondeado al bulto de compra.
 
 **Portal de compradores** (`/portal`, o el enlace directo `/portal/<id-cliente>`)
 - Inicio con búsqueda, categorías, productos comprados antes y destacados; catálogo con el precio de **ese** cliente; carrito; confirmación con número de pedido; historial y **repetir pedido**.

@@ -7,7 +7,7 @@ import { Logo } from "@/components/Logo";
 import { Button, EmptyState } from "@/components/ui/primitives";
 import { STATUS_LABEL } from "@/lib/domain/constants";
 import type { Database, Order } from "@/lib/domain/types";
-import { deliveryRoute, pickingList, restockSuggestions } from "@/lib/services/operations";
+import { deliveryRoute, excludedOrders, pickingList, restockSuggestions } from "@/lib/services/operations";
 import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
 import { useDb } from "@/lib/store/StoreProvider";
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, orderCode } from "@/lib/utils/format";
@@ -108,7 +108,7 @@ function Remito({ db, order, prices }: { db: Database; order: Order; prices: boo
         <tbody>
           {order.items.map((i) => (
             <tr key={i.id} className="print-avoid">
-              <td className={`${td} font-mono text-[11px]`}>{i.sku}</td>
+              <td className={`${td} font-mono text-[11px] whitespace-nowrap`}>{i.sku}</td>
               <td className={td}>{i.productName}</td>
               <td className={td}>{i.presentationName}</td>
               <td className={`${td} tabular text-right font-semibold`}>{fmtNum(i.quantity)}</td>
@@ -162,7 +162,7 @@ function Remito({ db, order, prices }: { db: Database; order: Order; prices: boo
 
 function Picking({ db, ids }: { db: Database; ids: string[] }) {
   const { orders, rows } = pickingList(db, ids);
-  if (!orders.length) return <Empty text="Ninguno de los pedidos elegidos está pendiente de preparar (se excluyen entregados y cancelados)." />;
+  if (!orders.length) return <Empty text="Ninguno de los pedidos elegidos está confirmado y pendiente de preparar. Solo se preparan pedidos confirmados, en preparación o listos." />;
   let lastCat = "";
   return (
     <section className="print-sheet rounded-lg border border-line p-8 text-[13px] shadow-sm">
@@ -182,6 +182,7 @@ function Picking({ db, ids }: { db: Database; ids: string[] }) {
         <span className="font-semibold">Pedidos:</span>{" "}
         {orders.map((o) => `${orderCode(o.number)} ${db.clients.find((c) => c.id === o.clientId)?.name ?? ""}`).join(" · ")}
       </p>
+      <Excluded db={db} ids={ids} />
       <table className="w-full border-collapse">
         <thead>
           <tr>
@@ -212,7 +213,7 @@ function Picking({ db, ids }: { db: Database; ids: string[] }) {
                 <td className={td}>
                   <span className="inline-block h-4 w-4 rounded-sm border border-ink/60" />
                 </td>
-                <td className={`${td} font-mono text-[11px]`}>{r.sku}</td>
+                <td className={`${td} font-mono text-[11px] whitespace-nowrap`}>{r.sku}</td>
                 <td className={td}>{r.name}</td>
                 <td className={`${td} font-semibold`}>{r.byPresentation.map((p) => `${fmtNum(p.qty)} × ${p.name}`).join(" + ")}</td>
                 <td className={`${td} tabular text-right`}>
@@ -241,7 +242,7 @@ function Picking({ db, ids }: { db: Database; ids: string[] }) {
 
 function Route({ db, ids }: { db: Database; ids: string[] }) {
   const groups = deliveryRoute(db, ids);
-  if (!groups.length) return <Empty text="Ninguno de los pedidos elegidos está pendiente de entrega." />;
+  if (!groups.length) return <Empty text="Ninguno de los pedidos elegidos está confirmado y pendiente de entrega." />;
   const total = groups.reduce((s, g) => s + g.total, 0);
   const count = groups.reduce((s, g) => s + g.stops.length, 0);
   let n = 0;
@@ -259,6 +260,7 @@ function Route({ db, ids }: { db: Database; ids: string[] }) {
           </>
         }
       />
+      <Excluded db={db} ids={ids} />
       <div className="mb-4 grid grid-cols-2 gap-6 text-[12px]">
         <p>Chofer: ______________________________</p>
         <p>Vehículo / patente: ____________________</p>
@@ -344,14 +346,14 @@ function Restock({ db, days }: { db: Database; days: number }) {
             <th className={`${th} text-right`}>Disponible</th>
             <th className={`${th} text-right`}>Sin reservar</th>
             <th className={`${th} text-right`}>Mínimo</th>
-            <th className={`${th} text-right`}>Venta {days} d</th>
+            <th className={`${th} text-right`}>Vendido {days}d</th>
             <th className={th}>Pedir</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.product.id} className="print-avoid">
-              <td className={`${td} font-mono text-[11px]`}>{r.product.sku}</td>
+              <td className={`${td} font-mono text-[11px] whitespace-nowrap`}>{r.product.sku}</td>
               <td className={td}>
                 {r.product.name} <span className="text-ink-3">{r.product.size}</span>
                 <span className="block text-[11px] text-ink-3">{r.product.brand}</span>
@@ -372,6 +374,18 @@ function Restock({ db, days }: { db: Database; days: number }) {
         Objetivo por producto: el mayor entre 2 × stock mínimo y lo vendido en los últimos {days} días. Se descuenta lo comprometido en pedidos abiertos sin reserva y se redondea al bulto de compra.
       </p>
     </section>
+  );
+}
+
+/** Aviso en pantalla (no se imprime) de los pedidos elegidos que quedaron afuera. */
+function Excluded({ db, ids }: { db: Database; ids: string[] }) {
+  const ex = excludedOrders(db, ids);
+  if (!ex.length) return null;
+  return (
+    <p className="no-print mb-4 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-[12px] text-ink-2">
+      No se incluyen {ex.length} {ex.length === 1 ? "pedido" : "pedidos"} sin confirmar, entregados o cancelados:{" "}
+      {ex.map((o) => `${orderCode(o.number)} (${STATUS_LABEL[o.status]})`).join(", ")}. Los que están sin revisar se suman al confirmarlos.
+    </p>
   );
 }
 
