@@ -8,7 +8,7 @@ import { changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from ".
 import { parseOrderText } from "../src/lib/services/parser.ts";
 import { applyBulkPrices, orderTotals, priceForClient, roundPrice, setListPrice } from "../src/lib/services/pricing.ts";
 import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
-import { dashboardStats } from "../src/lib/services/stats.ts";
+import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
@@ -214,6 +214,13 @@ console.log("Cobranza y cuenta corriente");
   const old = JSON.parse(JSON.stringify(createSeedDatabase()));
   delete old.payments;
   ok(Array.isArray(normalize(old).payments), "datos guardados de la versión anterior se completan sin perderse");
+}
+console.log("Clientes para contactar");
+{
+  const d5 = createSeedDatabase();
+  const sig = reorderSignals(d5);
+  ok(sig.some((s) => s.clientId === "cli_elsol" && s.kind === "atrasado"), "cliente semanal sin pedir hace 16 días: atrasado");
+  ok(!sig.some((s) => s.clientId === "cli_donpedro"), "no avisa a quien tiene un pedido abierto");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

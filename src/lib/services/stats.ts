@@ -77,3 +77,40 @@ export function clientStats(db: Database, clientId: ID) {
     topProducts: [...products.values()].sort((a, b) => b.times - a.times || b.units - a.units).slice(0, 8),
   };
 }
+
+export interface ReorderSignal {
+  clientId: ID;
+  name: string;
+  contactName: string;
+  phone: string;
+  frequencyDays: number;
+  daysSince: number;
+  /** atrasado: superó su frecuencia habitual · le_toca: le corresponde hoy o mañana. */
+  kind: "atrasado" | "le_toca";
+  average: number;
+  lastOrderId: ID;
+}
+
+/**
+ * Clientes que deberían estar pidiendo según su frecuencia habitual.
+ * Regla: con 2+ pedidos, si pasaron más días que su frecuencia × 1,25 (mínimo 2 días
+ * extra) está "atrasado"; si le toca en las próximas 24 h, "le toca". Sin pedidos abiertos.
+ */
+export function reorderSignals(db: Database, now = Date.now()): ReorderSignal[] {
+  const out: ReorderSignal[] = [];
+  for (const c of db.clients) {
+    if (!c.active) continue;
+    const st = clientStats(db, c.id);
+    if (!st.frequencyDays || !st.lastOrder) continue;
+    const hasOpen = st.orders.some((o) => o.status !== "entregado" && o.status !== "cancelado");
+    if (hasOpen) continue;
+    const lastValid = st.orders.find((o) => o.status !== "cancelado");
+    if (!lastValid) continue;
+    const daysSince = Math.floor((now - new Date(lastValid.createdAt).getTime()) / 86400000);
+    const late = daysSince > Math.max(st.frequencyDays * 1.25, st.frequencyDays + 2);
+    const due = !late && daysSince >= st.frequencyDays - 1;
+    if (!late && !due) continue;
+    out.push({ clientId: c.id, name: c.name, contactName: c.contactName, phone: c.phone, frequencyDays: st.frequencyDays, daysSince, kind: late ? "atrasado" : "le_toca", average: st.average, lastOrderId: lastValid.id });
+  }
+  return out.sort((a, b) => (a.kind === b.kind ? b.daysSince / b.frequencyDays - a.daysSince / a.frequencyDays : a.kind === "atrasado" ? -1 : 1));
+}

@@ -37,3 +37,9 @@ export function dayKey(d: Date | string) {
 }
 
 export const orderCode = (n: number) => `P-${String(n).padStart(5, "0")}`;
+
+/** Fecha corta para listas: "29/11 11:17". */
+export function fmtShort(iso: string) {
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}

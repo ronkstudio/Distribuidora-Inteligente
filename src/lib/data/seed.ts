@@ -102,6 +102,7 @@ const CLIENTS: Omit<Client, "createdAt">[] = [
   { id: "cli_norte", name: "Minimercado Norte", legalName: "Norte Alimentos S.R.L.", cuit: "30-71555444-2", contactName: "Diego Sosa", phone: "11 5555-0106", email: "mininorte@demo.local", address: "Av. Vergara 980", city: "Hurlingham", priceListId: "pl_may", active: true },
   { id: "cli_losamigos", name: "Almacén Los Amigos", contactName: "Carlos Ibáñez", phone: "11 5555-0107", address: "Pueyrredón 455", city: "Morón", priceListId: "pl_min", active: true, notes: "Suele pedir por WhatsApp con fotos de la lista.", creditLimit: 60000 },
   { id: "cli_avenida", name: "Kiosco Avenida", contactName: "Sofía Romero", phone: "11 5555-0108", email: "kioscoavenida@demo.local", address: "Av. de Mayo 120", city: "Ramos Mejía", priceListId: "pl_min", active: true },
+  { id: "cli_elsol", name: "Maxikiosco El Sol", contactName: "Martina Acosta", phone: "11 5555-0110", email: "elsol@demo.local", address: "Arias 1430", city: "Castelar", priceListId: "pl_min", active: true, notes: "Pedía todas las semanas por el portal." },
   { id: "cli_elcruce", name: "Bar El Cruce", contactName: "Ernesto Vidal", phone: "11 5555-0109", address: "Rivadavia 990", city: "Morón", priceListId: "pl_min", active: false, notes: "Cerrado temporalmente." },
 ];
 
@@ -120,6 +121,10 @@ interface OrderSpec {
 
 const ORDERS: OrderSpec[] = [
   // Historial (entregados) para construir hábitos de compra
+  // Cliente semanal que dejó de pedir (aparece en "Clientes para contactar").
+  { d: 30, h: 10, c: "cli_elsol", ch: "portal", s: "entregado", items: [["BEB-001", 0, 6], ["GAL-001", 0, 12], ["BEB-004", 0, 24]] },
+  { d: 23, h: 10, c: "cli_elsol", ch: "portal", s: "entregado", items: [["BEB-001", 0, 6], ["GAL-001", 0, 12], ["BEB-004", 0, 24]] },
+  { d: 16, h: 11, c: "cli_elsol", ch: "portal", s: "entregado", items: [["BEB-001", 0, 6], ["GAL-002", 0, 12], ["BEB-004", 0, 24]] },
   { d: 27, h: 9, c: "cli_donpedro", ch: "whatsapp", s: "entregado", items: [["ALM-001", 1, 1], ["ALM-003", 0, 10], ["ALM-005", 0, 6], ["LIM-001", 0, 4]] },
   { d: 24, h: 10, c: "cli_laesquina", ch: "email", s: "entregado", items: [["BEB-001", 1, 4], ["LAC-001", 1, 2], ["GAL-001", 1, 1], ["ALM-009", 1, 1]] },
   { d: 21, h: 11, c: "cli_sanmartin", ch: "telefono", s: "entregado", items: [["BEB-004", 2, 2], ["ALM-007", 1, 2], ["ALM-003", 1, 1], ["LIM-002", 1, 1]] },

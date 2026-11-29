@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActivityChart } from "@/components/ActivityChart";
+import { ReorderCard } from "@/components/ReorderCard";
 import { StatusBadge } from "@/components/domain";
 import { Card, CardHeader, LinkButton, PageHeader, Stat } from "@/components/ui/primitives";
 import { useDb } from "@/lib/store/StoreProvider";
@@ -28,7 +29,7 @@ import { available } from "@/lib/services/inventory";
 import { orderTotals } from "@/lib/services/pricing";
 import { receivables } from "@/lib/services/accounts";
 import { dashboardStats } from "@/lib/services/stats";
-import { fmtDateTime, fmtMoney, fmtMoney0, orderCode } from "@/lib/utils/format";
+import { fmtDateTime, fmtMoney, fmtMoney0, fmtShort, orderCode } from "@/lib/utils/format";
 import { orderHref } from "@/lib/routes";
 
 export default function Dashboard() {
@@ -155,7 +156,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <Card padded={false}>
           <CardHeader
             title="Últimos pedidos"
@@ -173,27 +174,23 @@ export default function Dashboard() {
                   <th className="px-5 py-2.5 font-medium">Pedido</th>
                   <th className="px-3 py-2.5 font-medium">Cliente</th>
                   <th className="px-3 py-2.5 font-medium">Fecha</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Productos</th>
                   <th className="px-3 py-2.5 text-right font-medium">Total</th>
                   <th className="px-3 py-2.5 font-medium">Estado</th>
-                  <th className="px-5 py-2.5" />
                 </tr>
               </thead>
               <tbody>
                 {latest.map((o) => (
                   <tr key={o.id} className="border-b border-line-2 last:border-0 hover:bg-surface-2">
-                    <td className="px-5 py-2.5 font-mono text-[13px] font-medium">{orderCode(o.number)}</td>
+                    <td className="px-5 py-2.5 font-mono text-[13px] font-medium whitespace-nowrap">
+                      <Link href={orderHref(o.id)} className="text-accent hover:underline">
+                        {orderCode(o.number)}
+                      </Link>
+                    </td>
                     <td className="px-3 py-2.5">{clientName(o.clientId)}</td>
-                    <td className="px-3 py-2.5 text-ink-3">{fmtDateTime(o.createdAt)}</td>
-                    <td className="tabular px-3 py-2.5 text-right">{o.items.length}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-ink-3">{fmtShort(o.createdAt)}</td>
                     <td className="tabular px-3 py-2.5 text-right font-medium">{fmtMoney(orderTotals(o).total)}</td>
                     <td className="px-3 py-2.5">
                       <StatusBadge status={o.status} />
-                    </td>
-                    <td className="px-5 py-2.5 text-right">
-                      <Link href={orderHref(o.id)} className="text-[13px] font-medium text-accent hover:underline">
-                        Ver detalle
-                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -221,6 +218,8 @@ export default function Dashboard() {
           </ul>
         </Card>
 
+        <div className="space-y-6">
+          <ReorderCard />
         <Card padded={false}>
           <CardHeader title="Accesos rápidos" />
           <div className="grid grid-cols-2 gap-2 p-4">
@@ -239,6 +238,7 @@ export default function Dashboard() {
             ))}
           </div>
         </Card>
+        </div>
       </div>
     </>
   );
