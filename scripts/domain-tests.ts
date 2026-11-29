@@ -176,6 +176,16 @@ console.log("Actualización masiva de precios");
   }
   ok(threw, "rechaza porcentaje cero");
 }
+{
+  const d12 = createSeedDatabase();
+  const p = d12.products.find((x) => x.sku === "ALM-003")!;
+  const cost = p.cost;
+  applyBulkPrices(d12, { productIds: [p.id], pct: 30, roundTo: 10, includeListPrices: true, includeCost: false, mode: "recargo" });
+  ok(p.price === roundPrice(cost * 1.3, 10) && p.cost === cost, "modo costo + recargo: precio = costo + 30 % (el costo no cambia)");
+  let threw = false;
+  try { applyBulkPrices(d12, { productIds: [p.id], pct: -5, roundTo: 0, includeListPrices: false, includeCost: false, mode: "recargo" }); } catch { threw = true; }
+  ok(threw, "el recargo sobre el costo no puede ser negativo");
+}
 console.log("Cobranza y cuenta corriente");
 {
   const d4 = createSeedDatabase();

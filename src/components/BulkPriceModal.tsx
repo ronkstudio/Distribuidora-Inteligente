@@ -22,6 +22,8 @@ export function BulkPriceModal({ visibleIds, onClose }: { visibleIds: string[]; 
   const [roundTo, setRoundTo] = useState<BulkPriceInput["roundTo"]>(10);
   const [includeListPrices, setIncludeListPrices] = useState(true);
   const [includeCost, setIncludeCost] = useState(false);
+  const [mode, setMode] = useState<"porcentaje" | "recargo">("porcentaje");
+  const markup = mode === "recargo";
 
   const brands = useMemo(() => [...new Set(db.products.filter((p) => p.active && p.brand).map((p) => p.brand))].sort(), [db.products]);
   const productIds = useMemo(() => {
@@ -32,15 +34,17 @@ export function BulkPriceModal({ visibleIds, onClose }: { visibleIds: string[]; 
     return active.filter((p) => p.brand === scope.slice(6)).map((p) => p.id);
   }, [db.products, scope, visibleIds]);
 
-  const input: BulkPriceInput = { productIds, pct: Number(pct) || 0, roundTo, includeListPrices, includeCost };
-  const preview = useMemo(() => (pct === "" ? [] : previewBulkPrices(db, input)), [db, pct, productIds, roundTo, includeCost]); // eslint-disable-line react-hooks/exhaustive-deps
+  const input: BulkPriceInput = { productIds, pct: Number(pct) || 0, roundTo, includeListPrices, includeCost: includeCost && !markup, mode };
+  const preview = useMemo(() => (pct === "" ? [] : previewBulkPrices(db, input)), [db, pct, productIds, roundTo, includeCost, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const listCount = preview.reduce((n, r) => n + r.listPrices, 0);
-  const valid = Number(pct) !== 0 && Number(pct) > -90 && Number(pct) <= 300 && productIds.length > 0;
+  const withoutCost = markup ? productIds.filter((id) => !(db.products.find((p) => p.id === id)?.cost ?? 0)).length : 0;
+  const count = markup ? productIds.length - withoutCost : productIds.length;
+  const valid = Number(pct) !== 0 && Number(pct) > (markup ? 0 : -90) && Number(pct) <= 300 && count > 0;
 
   const apply = async () => {
     if (!valid) return;
     const ok = await confirm({
-      title: `Aplicar ${Number(pct) > 0 ? "+" : ""}${pct} % a ${productIds.length} productos`,
+      title: markup ? `Precio = costo + ${pct} % en ${count} productos` : `Aplicar ${Number(pct) > 0 ? "+" : ""}${pct} % a ${count} productos`,
       message: "Los pedidos ya cargados conservan su precio. Los pedidos nuevos, el portal y las listas usan el precio actualizado. Queda registrado en el historial de precios.",
       confirmLabel: "Actualizar precios",
     });
@@ -60,12 +64,31 @@ export function BulkPriceModal({ visibleIds, onClose }: { visibleIds: string[]; 
         <>
           <Button onClick={onClose}>Cancelar</Button>
           <Button variant="primary" onClick={apply} disabled={!valid}>
-            Actualizar {productIds.length} productos
+            Actualizar {count} productos
           </Button>
         </>
       }
     >
       <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cómo calcular el precio">
+          {(
+            [
+              ["porcentaje", "Subir o bajar un %", "Sobre el precio actual (inflación, lista nueva)"],
+              ["recargo", "Costo + recargo", "Precio = costo + % (si cargaste costos nuevos)"],
+            ] as const
+          ).map(([v, l, h]) => (
+            <button
+              key={v}
+              role="radio"
+              aria-checked={mode === v}
+              onClick={() => setMode(v)}
+              className={cx("rounded-lg border px-3 py-2 text-left", mode === v ? "border-accent bg-accent-soft" : "border-line hover:bg-surface-2")}
+            >
+              <span className={cx("block text-sm font-medium", mode === v ? "text-accent" : "text-ink")}>{l}</span>
+              <span className="block text-[12px] text-ink-3">{h}</span>
+            </button>
+          ))}
+        </div>
         <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
           <Field label="Productos">
             <Select value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
@@ -87,7 +110,7 @@ export function BulkPriceModal({ visibleIds, onClose }: { visibleIds: string[]; 
               </optgroup>
             </Select>
           </Field>
-          <Field label="Porcentaje" hint="Negativo para rebajar">
+          <Field label={markup ? "Recargo sobre costo" : "Porcentaje"} hint={markup ? "Ej.: 30 = costo + 30 %" : "Negativo para rebajar"}>
             <div className="relative">
               <Input type="number" step="0.5" value={pct} onChange={(e) => setPct(e.target.value === "" ? "" : Number(e.target.value))} placeholder="Ej.: 8" autoFocus className="pr-7" />
               <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-ink-4">%</span>
@@ -110,17 +133,20 @@ export function BulkPriceModal({ visibleIds, onClose }: { visibleIds: string[]; 
               Aplicar también a los precios fijados a mano en listas{listCount ? ` (${listCount})` : ""}. <span className="text-ink-3">Las listas con ajuste porcentual se actualizan solas.</span>
             </span>
           </label>
-          <label className="flex items-start gap-2">
-            <input type="checkbox" checked={includeCost} onChange={(e) => setIncludeCost(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" />
-            <span>
-              Actualizar también el costo <span className="text-ink-3">(si el aumento viene del proveedor, para no perder margen en los reportes)</span>
-            </span>
-          </label>
+          {!markup && (
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={includeCost} onChange={(e) => setIncludeCost(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" />
+              <span>
+                Actualizar también el costo <span className="text-ink-3">(si el aumento viene del proveedor, para no perder margen en los reportes)</span>
+              </span>
+            </label>
+          )}
+          {withoutCost > 0 && <p className="text-[12px] text-warn">{withoutCost} productos sin costo cargado quedan como están.</p>}
         </div>
 
         {preview.length > 0 && (
           <div className="rounded-lg border border-line">
-            <p className="border-b border-line-2 bg-surface-2 px-3 py-2 text-[12px] font-medium text-ink-3">Vista previa · precio por unidad base</p>
+            <p className="border-b border-line-2 bg-surface-2 px-3 py-2 text-[12px] font-medium text-ink-3">Vista previa · precio por unidad base y margen resultante</p>
             <ul className="scroll-thin max-h-60 divide-y divide-line-2 overflow-y-auto text-[13px]">
               {preview.map((r) => (
                 <li key={r.product.id} className="flex items-center gap-3 px-3 py-1.5">
@@ -130,6 +156,7 @@ export function BulkPriceModal({ visibleIds, onClose }: { visibleIds: string[]; 
                   <span className="tabular text-ink-3">{fmtMoney(r.oldPrice)}</span>
                   <ArrowRight className="h-3.5 w-3.5 text-ink-4" />
                   <span className={cx("tabular w-24 text-right font-medium", r.newPrice > r.oldPrice ? "text-ink" : "text-ok")}>{fmtMoney(r.newPrice)}</span>
+                  {r.oldCost > 0 && <span className={cx("tabular w-14 text-right text-[12px]", r.margin < 0.1 ? "text-bad" : "text-ink-3")}>{Math.round(r.margin * 100)} %</span>}
                 </li>
               ))}
             </ul>

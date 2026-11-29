@@ -77,8 +77,13 @@ export interface BulkPriceInput {
   roundTo: 0 | 1 | 10 | 50 | 100;
   /** Aplicar también a los precios propios fijados en listas (si no, quedan desactualizados). */
   includeListPrices: boolean;
-  /** Actualizar también el costo (cuando el aumento viene del proveedor). */
+  /** Actualizar también el costo (cuando el aumento viene del proveedor). Solo en modo porcentaje. */
   includeCost: boolean;
+  /**
+   * porcentaje: precio actual × (1 + pct).
+   * recargo: precio = costo × (1 + pct) (los productos sin costo cargado se omiten).
+   */
+  mode?: "porcentaje" | "recargo";
 }
 
 export function roundPrice(v: number, to: BulkPriceInput["roundTo"]) {
@@ -89,12 +94,15 @@ export function roundPrice(v: number, to: BulkPriceInput["roundTo"]) {
 /** Vista previa: precio actual y nuevo de cada producto. No modifica nada. */
 export function previewBulkPrices(db: Database, input: BulkPriceInput) {
   const f = 1 + input.pct / 100;
+  const markup = input.mode === "recargo";
   return input.productIds
     .map((id) => db.products.find((p) => p.id === id))
-    .filter((p): p is Product => !!p)
+    .filter((p): p is Product => !!p && (!markup || p.cost > 0))
     .map((p) => {
       const own = db.priceLists.filter((l) => typeof l.prices[p.id] === "number").length;
-      return { product: p, oldPrice: p.price, newPrice: roundPrice(p.price * f, input.roundTo), oldCost: p.cost, newCost: input.includeCost ? round2(p.cost * f) : p.cost, listPrices: own };
+      const newPrice = roundPrice((markup ? p.cost : p.price) * f, input.roundTo);
+      const newCost = !markup && input.includeCost ? round2(p.cost * f) : p.cost;
+      return { product: p, oldPrice: p.price, newPrice, oldCost: p.cost, newCost, listPrices: own, margin: newPrice > 0 ? (newPrice - newCost) / newPrice : 0 };
     });
 }
 
@@ -104,13 +112,14 @@ export function previewBulkPrices(db: Database, input: BulkPriceInput) {
  * (tienen su precio congelado); los nuevos usan el precio actualizado.
  */
 export function applyBulkPrices(db: Database, input: BulkPriceInput) {
+  const markup = input.mode === "recargo";
   if (!Number.isFinite(input.pct) || input.pct === 0) throw new Error("Ingresá un porcentaje distinto de cero");
+  if (markup && input.pct < 0) throw new Error("El recargo sobre el costo debe ser positivo");
   if (input.pct <= -90 || input.pct > 300) throw new Error("El porcentaje debe estar entre -90 % y +300 %");
   const rows = previewBulkPrices(db, input);
   if (!rows.length) throw new Error("No hay productos seleccionados");
   const at = nowISO();
-  const f = 1 + input.pct / 100;
-  const note = `Actualización masiva ${input.pct > 0 ? "+" : ""}${input.pct} %`;
+  const note = markup ? `Precio = costo + ${input.pct} %` : `Actualización masiva ${input.pct > 0 ? "+" : ""}${input.pct} %`;
   let listChanges = 0;
   for (const r of rows) {
     const p = r.product;
@@ -118,12 +127,14 @@ export function applyBulkPrices(db: Database, input: BulkPriceInput) {
       db.priceChanges.unshift({ id: uid("pc"), at, productId: p.id, priceListId: null, oldPrice: p.price, newPrice: r.newPrice, note });
       p.price = r.newPrice;
     }
-    if (input.includeCost) p.cost = r.newCost;
+    const ratio = r.oldPrice > 0 ? r.newPrice / r.oldPrice : 1;
+    if (input.includeCost && !markup) p.cost = r.newCost;
     if (input.includeListPrices) {
       for (const l of db.priceLists) {
         const old = l.prices[p.id];
         if (typeof old !== "number") continue;
-        const nw = roundPrice(old * f, input.roundTo);
+        // Los precios propios de listas se mueven en la misma proporción que el precio base.
+        const nw = roundPrice(old * ratio, input.roundTo);
         if (nw === old) continue;
         l.prices[p.id] = nw;
         db.priceChanges.unshift({ id: uid("pc"), at, productId: p.id, priceListId: l.id, oldPrice: old, newPrice: nw, note });
@@ -132,7 +143,7 @@ export function applyBulkPrices(db: Database, input: BulkPriceInput) {
     }
     p.updatedAt = at;
   }
-  logAudit(db, "precio", "modificacion", `${note} sobre ${rows.length} productos${listChanges ? ` y ${listChanges} precios de listas` : ""}${input.includeCost ? " (incluye costo)" : ""}`, undefined, at);
+  logAudit(db, "precio", "modificacion", `${note} sobre ${rows.length} productos${listChanges ? ` y ${listChanges} precios de listas` : ""}${input.includeCost && !markup ? " (incluye costo)" : ""}`, undefined, at);
   return { products: rows.length, listChanges };
 }
 

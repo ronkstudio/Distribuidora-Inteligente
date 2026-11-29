@@ -196,7 +196,7 @@ function ProductsPage() {
                         <td className="tabular px-3 py-2.5 text-right text-ink-3">
                           {fmtMoney(p.cost)}
                           {p.price > 0 && p.cost > 0 && (
-                            <span className={cx("block text-[11px]", (p.price - p.cost) / p.price < 0.1 ? "font-medium text-bad" : "text-ink-4")}>margen {Math.round(((p.price - p.cost) / p.price) * 100)} %</span>
+                            <span className={cx("block text-[11px] whitespace-nowrap", (p.price - p.cost) / p.price < 0.1 ? "font-medium text-bad" : "text-ink-4")}>margen {Math.round(((p.price - p.cost) / p.price) * 100)} %</span>
                           )}
                         </td>
                       )}
