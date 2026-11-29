@@ -8,17 +8,89 @@ import { Button, EmptyState } from "@/components/ui/primitives";
 import { STATUS_LABEL } from "@/lib/domain/constants";
 import type { Database, Order } from "@/lib/domain/types";
 import { deliveryRoute, excludedOrders, pickingList, restockSuggestions } from "@/lib/services/operations";
-import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
+import { itemSubtotal, listUnitPrice, orderTotals, presentationPrice } from "@/lib/services/pricing";
 import { useDb } from "@/lib/store/StoreProvider";
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, orderCode } from "@/lib/utils/format";
 
-type Kind = "remito" | "preparacion" | "reparto" | "reposicion";
+type Kind = "remito" | "preparacion" | "reparto" | "reposicion" | "lista";
 const TITLES: Record<Kind, string> = {
   remito: "Remitos",
   preparacion: "Hoja de preparación",
   reparto: "Hoja de reparto",
   reposicion: "Sugerencia de reposición",
+  lista: "Lista de precios",
 };
+
+/* ---------- Lista de precios para clientes ---------- */
+
+/**
+ * Lista de precios para enviar a los comercios (PDF). Solo productos activos, con el
+ * precio de la lista elegida por unidad y por bulto. Sin stock ni costos.
+ */
+function PriceListSheet({ db, listId, clientId }: { db: Database; listId: string; clientId?: string }) {
+  const list = db.priceLists.find((l) => l.id === listId);
+  if (!list) return <Empty text="La lista de precios no existe." />;
+  const client = clientId ? db.clients.find((c) => c.id === clientId) : undefined;
+  const products = db.products.filter((p) => p.active);
+  return (
+    <section className="print-sheet rounded-lg border border-line p-8 text-[13px] shadow-sm">
+      <DocHeader
+        db={db}
+        title="Lista de precios"
+        right={
+          <>
+            <p className="font-medium text-ink">{client ? client.name : list.name}</p>
+            <p>Vigente desde el {fmtDate(new Date().toISOString())}</p>
+          </>
+        }
+      />
+      {db.categories
+        .map((cat) => ({ cat, items: products.filter((p) => p.categoryId === cat.id).sort((a, b) => a.name.localeCompare(b.name)) }))
+        .filter((g) => g.items.length)
+        .map(({ cat, items }) => (
+          <div key={cat.id} className="print-avoid mb-4">
+            <p className="mb-1 bg-surface-3 px-2 py-1 text-[11px] font-semibold tracking-wide text-ink-2 uppercase">{cat.name}</p>
+            <table className="w-full border-collapse">
+              <tbody>
+                {items.map((p) => {
+                  const unit = listUnitPrice(db, p, list.id);
+                  const bulk = [...p.presentations].filter((x) => x.factor > 1).sort((a, b) => b.factor - a.factor)[0];
+                  return (
+                    <tr key={p.id}>
+                      <td className={`${td} w-20 font-mono text-[11px] whitespace-nowrap text-ink-3`}>{p.sku}</td>
+                      <td className={td}>
+                        {p.name} <span className="text-ink-3">{p.size}</span>
+                        {p.brand && <span className="text-[11px] text-ink-3"> · {p.brand}</span>}
+                      </td>
+                      <td className={`${td} tabular text-right whitespace-nowrap`}>
+                        {fmtMoney(presentationPrice(unit, p.presentations.find((x) => x.factor === 1) ?? p.presentations[0]))}
+                        <span className="text-[11px] text-ink-3"> /{p.baseUnit}</span>
+                      </td>
+                      <td className={`${td} tabular text-right whitespace-nowrap`}>
+                        {bulk ? (
+                          <>
+                            {fmtMoney(presentationPrice(unit, bulk))} <span className="text-[11px] text-ink-3">{bulk.name}</span>
+                            {bulk.discountPct > 0 && <span className="ml-1 text-[11px] font-medium text-ok">−{bulk.discountPct} %</span>}
+                          </>
+                        ) : (
+                          <span className="text-ink-4">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      <p className="mt-4 text-[11px] text-ink-3">
+        Precios en pesos, sujetos a disponibilidad. Pedidos: {db.settings.phone}
+        {db.settings.whatsapp ? ` · WhatsApp ${db.settings.whatsapp}` : ""}
+        {db.settings.email ? ` · ${db.settings.email}` : ""}.
+      </p>
+    </section>
+  );
+}
 
 /* ---------- Piezas comunes ---------- */
 
@@ -441,6 +513,10 @@ function PrintPage() {
         {kind === "preparacion" && <Picking db={db} ids={ids} />}
         {kind === "reparto" && <Route db={db} ids={ids} />}
         {kind === "reposicion" && <Restock db={db} days={Number(sp.get("dias")) || 30} />}
+        {kind === "lista" && (() => {
+          const client = db.clients.find((c) => c.id === sp.get("cliente"));
+          return <PriceListSheet db={db} listId={client?.priceListId ?? sp.get("lista") ?? ""} clientId={client?.id} />;
+        })()}
       </main>
     </div>
   );

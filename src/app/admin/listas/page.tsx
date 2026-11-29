@@ -1,11 +1,11 @@
 "use client";
 
-import { Plus, RotateCcw, Trash2, Users } from "lucide-react";
+import { Plus, Printer, RotateCcw, Trash2, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ProductThumb } from "@/components/domain";
 import { Modal, useConfirm } from "@/components/ui/Modal";
-import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, SearchInput, Select, Textarea, cx } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Field, Input, LinkButton, PageHeader, SearchInput, Select, Textarea, cx } from "@/components/ui/primitives";
 import { PRICE_LIST_KIND_LABEL } from "@/lib/domain/constants";
 import type { PriceList, PriceListKind } from "@/lib/domain/types";
 import { setClientPriceList } from "@/lib/services/catalog";
@@ -177,6 +177,9 @@ function ListsPage() {
               subtitle={list.description || "Sin descripción"}
               actions={
                 <>
+                  <LinkButton size="sm" href={`/imprimir/?tipo=lista&lista=${list.id}`} icon={<Printer className="h-3.5 w-3.5" />}>
+                    PDF para clientes
+                  </LinkButton>
                   <Button size="sm" onClick={() => setForm({ open: true, list })}>
                     Editar
                   </Button>

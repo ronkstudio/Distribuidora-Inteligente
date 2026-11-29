@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, FilePlus2, Mail, MapPin, Pencil, Phone, Repeat } from "lucide-react";
+import { ArrowLeft, ExternalLink, FilePlus2, Mail, MapPin, Pencil, Phone, Printer, Repeat } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -56,6 +56,9 @@ function ClientProfile() {
           </Button>
           <LinkButton href={portalHref(client.id)} icon={<ExternalLink className="h-4 w-4" />}>
             Ver su portal
+          </LinkButton>
+          <LinkButton href={`/imprimir/?tipo=lista&cliente=${client.id}`} icon={<Printer className="h-4 w-4" />}>
+            Su lista de precios
           </LinkButton>
           <LinkButton href={`/admin/cargar/?cliente=${client.id}`} variant="primary" icon={<FilePlus2 className="h-4 w-4" />}>
             Nuevo pedido
