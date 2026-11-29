@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   Ban,
+  Banknote,
   CheckCircle2,
   ChevronRight,
   Copy,
@@ -23,6 +24,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { AttachmentList, FileDrop } from "@/components/Attachments";
 import { OrderPaymentCard } from "@/components/OrderPaymentCard";
+import { PaymentModal } from "@/components/PaymentModal";
+import { orderPayment } from "@/lib/services/accounts";
 import { Money, ProductThumb, StatusBadge } from "@/components/domain";
 import { OrderItemsEditor, useDraftWarnings } from "@/components/OrderItemsEditor";
 import { useConfirm } from "@/components/ui/Modal";
@@ -64,6 +67,7 @@ function OrderDetail() {
   const [draft, setDraft] = useState<DraftItem[]>([]);
   const [note, setNote] = useState("");
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const warnings = useMemo(() => (order ? orderWarnings(db, order) : []), [db, order]);
   const frozen = useMemo(() => Object.fromEntries((order?.items ?? []).map((i) => [i.id, i.unitPrice])), [order]);
   const draftWarnings = useDraftWarnings(order?.clientId ?? null, draft, order, frozen);
@@ -213,6 +217,14 @@ function OrderDetail() {
                 Liberar reserva
               </Button>
             )}
+            {(() => {
+              const pay = orderPayment(db, order);
+              return pay && pay.due > 0 ? (
+                <Button variant="success" icon={<Banknote className="h-4 w-4" />} onClick={() => setPaying(true)}>
+                  Cobrar {fmtMoney(pay.due)}
+                </Button>
+              ) : null;
+            })()}
             {order.status !== "cancelado" && (
               <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => router.push(`/imprimir/?tipo=remito&ids=${order.id}`)}>
                 Remito
@@ -528,6 +540,7 @@ function OrderDetail() {
           </Card>
         </div>
       </div>
+      {paying && <PaymentModal clientId={order.clientId} orderId={order.id} suggested={orderPayment(db, order)?.due} onClose={() => setPaying(false)} />}
     </>
   );
 }
