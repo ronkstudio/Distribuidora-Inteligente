@@ -2,18 +2,19 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { StatusBadge } from "@/components/domain";
 import { usePortal } from "@/components/portal/PortalContext";
 import { EmptyState } from "@/components/ui/primitives";
 import { fmtDate, fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
 
-export default function Confirmation() {
-  const { orderId } = useParams<{ orderId: string }>();
-  const { view, base } = usePortal();
+function Confirmation() {
+  const orderId = useSearchParams().get("o") ?? "";
+  const { view, link } = usePortal();
   // Solo pedidos de este cliente: un id de otro cliente no se encuentra.
   const order = view.orders.find((o) => o.id === orderId);
-  if (!order) return <EmptyState title="Pedido no encontrado" action={<Link href={`${base}/pedidos`} className="text-sm font-medium text-accent">Ver mis pedidos</Link>} />;
+  if (!order) return <EmptyState title="Pedido no encontrado" action={<Link href={link(`/pedidos`)} className="text-sm font-medium text-accent">Ver mis pedidos</Link>} />;
   return (
     <div className="mx-auto max-w-lg">
       <div className="rounded-2xl border border-line bg-surface p-6 text-center">
@@ -50,14 +51,22 @@ export default function Confirmation() {
           </div>
         </dl>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-          <Link href={`${base}/pedidos`} className="flex h-10 items-center justify-center rounded-lg sm:flex-1 border border-line text-sm font-medium text-ink-2 hover:bg-surface-2">
+          <Link href={link(`/pedidos`)} className="flex h-10 items-center justify-center rounded-lg sm:flex-1 border border-line text-sm font-medium text-ink-2 hover:bg-surface-2">
             Ver mis pedidos
           </Link>
-          <Link href={`${base}/catalogo`} className="flex h-10 items-center justify-center rounded-lg sm:flex-1 bg-accent text-sm font-medium text-white hover:bg-accent-hover">
+          <Link href={link(`/catalogo`)} className="flex h-10 items-center justify-center rounded-lg sm:flex-1 bg-accent text-sm font-medium text-white hover:bg-accent-hover">
             Seguir comprando
           </Link>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <Confirmation />
+    </Suspense>
   );
 }

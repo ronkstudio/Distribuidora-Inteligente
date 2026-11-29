@@ -19,8 +19,8 @@ import {
   Undo2,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { AttachmentList, FileDrop } from "@/components/Attachments";
 import { Money, ProductThumb, StatusBadge } from "@/components/domain";
 import { OrderItemsEditor, useDraftWarnings } from "@/components/OrderItemsEditor";
@@ -44,6 +44,7 @@ import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
 import { orderWarnings } from "@/lib/services/validation";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
+import { clientHref } from "@/lib/routes";
 
 const STOCK_STATE: Record<string, { label: string; tone: "slate" | "violet" | "green" }> = {
   none: { label: "Sin reserva de stock", tone: "slate" },
@@ -51,8 +52,8 @@ const STOCK_STATE: Record<string, { label: string; tone: "slate" | "violet" | "g
   deducted: { label: "Stock descontado", tone: "green" },
 };
 
-export default function OrderDetail() {
-  const { id } = useParams<{ id: string }>();
+function OrderDetail() {
+  const id = useSearchParams().get("id") ?? "";
   const { db, mutate } = useStore();
   const confirm = useConfirm();
   const router = useRouter();
@@ -212,11 +213,11 @@ export default function OrderDetail() {
               </Button>
             )}
             {order.status !== "cancelado" && (
-              <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => router.push(`/imprimir?tipo=remito&ids=${order.id}`)}>
+              <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => router.push(`/imprimir/?tipo=remito&ids=${order.id}`)}>
                 Remito
               </Button>
             )}
-            <Button variant="ghost" icon={<Repeat className="h-4 w-4" />} onClick={() => router.push(`/admin/cargar?repetir=${order.id}`)}>
+            <Button variant="ghost" icon={<Repeat className="h-4 w-4" />} onClick={() => router.push(`/admin/cargar/?repetir=${order.id}`)}>
               Repetir
             </Button>
             {STATUS_TRANSITIONS[order.status].includes("cancelado") && (
@@ -444,7 +445,7 @@ export default function OrderDetail() {
               title="Comprador"
               actions={
                 client && (
-                  <Link href={`/admin/clientes/${client.id}`} className="flex items-center text-[13px] font-medium text-accent hover:underline">
+                  <Link href={clientHref(client.id)} className="flex items-center text-[13px] font-medium text-accent hover:underline">
                     Ver perfil <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
                 )
@@ -536,5 +537,13 @@ function ShortageList({ items }: { items: { name: string; required: number; avai
         </li>
       ))}
     </ul>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <OrderDetail />
+    </Suspense>
   );
 }

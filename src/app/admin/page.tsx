@@ -27,6 +27,7 @@ import { available } from "@/lib/services/inventory";
 import { orderTotals } from "@/lib/services/pricing";
 import { dashboardStats } from "@/lib/services/stats";
 import { fmtDateTime, fmtMoney, fmtMoney0, orderCode } from "@/lib/utils/format";
+import { orderHref } from "@/lib/routes";
 
 export default function Dashboard() {
   const db = useDb();
@@ -38,12 +39,12 @@ export default function Dashboard() {
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1);
 
   const alerts: { tone: "red" | "orange"; icon: React.ReactNode; text: React.ReactNode; href: string }[] = [
-    ...s.outOfStock.map((p) => ({ tone: "red" as const, icon: <PackageX className="h-4 w-4" />, text: <>Agotado: <b>{p.name} {p.size}</b></>, href: `/admin/inventario?q=${encodeURIComponent(p.sku)}` })),
+    ...s.outOfStock.map((p) => ({ tone: "red" as const, icon: <PackageX className="h-4 w-4" />, text: <>Agotado: <b>{p.name} {p.size}</b></>, href: `/admin/inventario/?q=${encodeURIComponent(p.sku)}` })),
     ...s.lowStock.map((p) => ({
       tone: "orange" as const,
       icon: <Warehouse className="h-4 w-4" />,
       text: <>Stock bajo: <b>{p.name} {p.size}</b> · disponible {available(p)}, mínimo {p.minStock}</>,
-      href: `/admin/inventario?q=${encodeURIComponent(p.sku)}`,
+      href: `/admin/inventario/?q=${encodeURIComponent(p.sku)}`,
     })),
     ...s.flagged.map(({ order, warnings }) => ({
       tone: "orange" as const,
@@ -54,7 +55,7 @@ export default function Dashboard() {
           {warnings.length > 2 ? "…" : ""}
         </>
       ),
-      href: `/admin/pedidos/${order.id}`,
+      href: orderHref(order.id),
     })),
   ];
 
@@ -65,7 +66,7 @@ export default function Dashboard() {
         description={today}
         actions={
           <>
-            <LinkButton href="/admin/pedidos?estado=pendientes" icon={<Clock className="h-4 w-4" />}>
+            <LinkButton href="/admin/pedidos/?estado=pendientes" icon={<Clock className="h-4 w-4" />}>
               Ver pendientes
             </LinkButton>
             <LinkButton href="/admin/cargar" variant="primary" icon={<FilePlus2 className="h-4 w-4" />}>
@@ -76,11 +77,11 @@ export default function Dashboard() {
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Pedidos recibidos hoy" value={s.todayCount} icon={<Inbox className="h-4 w-4" />} tone="blue" href="/admin/pedidos?fecha=hoy" />
-        <Stat label="Pendientes de revisión" value={s.pendingReview} sub={`${s.received} recibidos sin revisar`} icon={<Clock className="h-4 w-4" />} tone="orange" href="/admin/pedidos?estado=pendientes" />
-        <Stat label="Confirmados" value={s.confirmed} icon={<ClipboardCheck className="h-4 w-4" />} tone="blue" href="/admin/pedidos?estado=confirmado" />
-        <Stat label="En preparación / listos" value={s.preparing} icon={<PackageOpen className="h-4 w-4" />} tone="violet" href="/admin/pedidos?estado=preparacion" />
-        <Stat label="Entregados" value={s.delivered} sub="Total histórico" icon={<Truck className="h-4 w-4" />} tone="green" href="/admin/pedidos?estado=entregado" />
+        <Stat label="Pedidos recibidos hoy" value={s.todayCount} icon={<Inbox className="h-4 w-4" />} tone="blue" href="/admin/pedidos/?fecha=hoy" />
+        <Stat label="Pendientes de revisión" value={s.pendingReview} sub={`${s.received} recibidos sin revisar`} icon={<Clock className="h-4 w-4" />} tone="orange" href="/admin/pedidos/?estado=pendientes" />
+        <Stat label="Confirmados" value={s.confirmed} icon={<ClipboardCheck className="h-4 w-4" />} tone="blue" href="/admin/pedidos/?estado=confirmado" />
+        <Stat label="En preparación / listos" value={s.preparing} icon={<PackageOpen className="h-4 w-4" />} tone="violet" href="/admin/pedidos/?estado=preparacion" />
+        <Stat label="Entregados" value={s.delivered} sub="Total histórico" icon={<Truck className="h-4 w-4" />} tone="green" href="/admin/pedidos/?estado=entregado" />
         <Stat label="Total vendido hoy" value={fmtMoney0(s.soldToday)} sub="Pedidos de hoy, sin cancelados" icon={<DollarSign className="h-4 w-4" />} tone="green" />
         <Stat label="Clientes activos" value={s.activeClients} icon={<Users className="h-4 w-4" />} href="/admin/clientes" />
         <Stat
@@ -89,7 +90,7 @@ export default function Dashboard() {
           sub={`${s.outOfStock.length} agotados`}
           icon={<AlertTriangle className="h-4 w-4" />}
           tone={s.outOfStock.length ? "red" : "orange"}
-          href="/admin/inventario?nivel=alerta"
+          href="/admin/inventario/?nivel=alerta"
         />
       </div>
 
@@ -187,7 +188,7 @@ export default function Dashboard() {
                       <StatusBadge status={o.status} />
                     </td>
                     <td className="px-5 py-2.5 text-right">
-                      <Link href={`/admin/pedidos/${o.id}`} className="text-[13px] font-medium text-accent hover:underline">
+                      <Link href={orderHref(o.id)} className="text-[13px] font-medium text-accent hover:underline">
                         Ver detalle
                       </Link>
                     </td>
@@ -200,7 +201,7 @@ export default function Dashboard() {
           <ul className="divide-y divide-line-2 lg:hidden">
             {latest.map((o) => (
               <li key={o.id}>
-                <Link href={`/admin/pedidos/${o.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
+                <Link href={orderHref(o.id)} className="flex items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{clientName(o.clientId)}</p>
                     <p className="text-[12px] text-ink-3">
@@ -222,10 +223,10 @@ export default function Dashboard() {
           <div className="grid grid-cols-2 gap-2 p-4">
             {[
               { href: "/admin/cargar", label: "Nuevo pedido", icon: FilePlus2 },
-              { href: "/admin/productos?nuevo=1", label: "Agregar producto", icon: PackagePlus },
-              { href: "/admin/clientes?nuevo=1", label: "Agregar cliente", icon: UserPlus },
+              { href: "/admin/productos/?nuevo=1", label: "Agregar producto", icon: PackagePlus },
+              { href: "/admin/clientes/?nuevo=1", label: "Agregar cliente", icon: UserPlus },
               { href: "/admin/inventario", label: "Consultar inventario", icon: Warehouse },
-              { href: "/admin/pedidos?estado=pendientes", label: "Pedidos pendientes", icon: Clock },
+              { href: "/admin/pedidos/?estado=pendientes", label: "Pedidos pendientes", icon: Clock },
               { href: "/portal", label: "Abrir portal", icon: Users },
             ].map((q) => (
               <Link key={q.href} href={q.href} className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm font-medium text-ink-2 transition-colors hover:border-accent-line hover:bg-accent-soft/40 hover:text-ink">

@@ -15,7 +15,7 @@ import { fmtMoney } from "@/lib/utils/format";
 import { uid } from "@/lib/utils/id";
 
 export default function Cart() {
-  const { view, priced, total, setQty, remove, clear, base } = usePortal();
+  const { view, priced, total, setQty, remove, clear, link } = usePortal();
   const { mutate } = useStore();
   const confirm = useConfirm();
   const router = useRouter();
@@ -58,7 +58,7 @@ export default function Cart() {
     );
     if (order) {
       clear();
-      router.push(`${base}/pedido/${order.id}`);
+      router.push(link(`/pedido?o=${order.id}`));
     }
   };
 
@@ -71,10 +71,10 @@ export default function Cart() {
           description="Buscá productos en el catálogo o repetí un pedido anterior."
           action={
             <div className="flex gap-2">
-              <Link href={`${base}/catalogo`} className="flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">
+              <Link href={link(`/catalogo`)} className="flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">
                 Ir al catálogo
               </Link>
-              <Link href={`${base}/pedidos`} className="flex h-9 items-center rounded-lg border border-line px-4 text-sm font-medium text-ink-2">
+              <Link href={link(`/pedidos`)} className="flex h-9 items-center rounded-lg border border-line px-4 text-sm font-medium text-ink-2">
                 Mis pedidos
               </Link>
             </div>

@@ -10,6 +10,7 @@ import { orderTotals } from "@/lib/services/pricing";
 import { useDb } from "@/lib/store/StoreProvider";
 import { fmtDate, fmtMoney0 } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
+import { clientHref } from "@/lib/routes";
 
 function ClientsPage() {
   const db = useDb();
@@ -84,7 +85,7 @@ function ClientsPage() {
                 </thead>
                 <tbody>
                   {rows.map(({ c, count, total, last }) => (
-                    <tr key={c.id} onClick={() => router.push(`/admin/clientes/${c.id}`)} className={cx("cursor-pointer border-b border-line-2 last:border-0 hover:bg-surface-2", !c.active && "opacity-60")}>
+                    <tr key={c.id} onClick={() => router.push(clientHref(c.id))} className={cx("cursor-pointer border-b border-line-2 last:border-0 hover:bg-surface-2", !c.active && "opacity-60")}>
                       <td className="px-4 py-3">
                         <p className="font-medium">{c.name}</p>
                         {c.legalName && <p className="text-[12px] text-ink-3">{c.legalName}</p>}
@@ -109,7 +110,7 @@ function ClientsPage() {
             <ul className="divide-y divide-line-2 md:hidden">
               {rows.map(({ c, count, total }) => (
                 <li key={c.id}>
-                  <Link href={`/admin/clientes/${c.id}`} className={cx("flex items-center justify-between gap-3 px-4 py-3", !c.active && "opacity-60")}>
+                  <Link href={clientHref(c.id)} className={cx("flex items-center justify-between gap-3 px-4 py-3", !c.active && "opacity-60")}>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{c.name}</p>
                       <p className="text-[12px] text-ink-3">
@@ -128,7 +129,7 @@ function ClientsPage() {
           </>
         )}
       </Card>
-      {formOpen && <ClientForm open onClose={() => setFormOpen(false)} onCreated={(c) => router.push(`/admin/clientes/${c.id}`)} />}
+      {formOpen && <ClientForm open onClose={() => setFormOpen(false)} onCreated={(c) => router.push(clientHref(c.id))} />}
     </>
   );
 }

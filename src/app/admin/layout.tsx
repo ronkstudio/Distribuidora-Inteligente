@@ -50,7 +50,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <nav className="scroll-thin flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Navegación principal">
         {NAV.map((n) => {
-          const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
+          const here = pathname.replace(/\/$/, ""); // con trailingSlash la ruta termina en "/"
+          const active = n.exact ? here === n.href : here.startsWith(n.href);
           const count = n.badge === "orders" ? pending : n.badge === "stock" ? stockAlerts : 0;
           return (
             <Link

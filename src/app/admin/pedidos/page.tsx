@@ -15,6 +15,7 @@ import { useDb } from "@/lib/store/StoreProvider";
 import { dayKey, fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
 import { downloadCSV } from "@/lib/utils/csv";
 import { norm } from "@/lib/utils/id";
+import { orderHref } from "@/lib/routes";
 
 const GROUPS: Record<string, { label: string; statuses: Order["status"][] }> = {
   pendientes: { label: "Pendientes (recibidos + en revisión)", statuses: ["recibido", "pendiente_revision"] },
@@ -241,7 +242,7 @@ function OrdersPage() {
                 </thead>
                 <tbody>
                   {rows.map(({ o, totals, warnings }) => (
-                    <tr key={o.id} className={cx("cursor-pointer border-b border-line-2 last:border-0 hover:bg-surface-2", visibleSel.includes(o.id) && "bg-accent-soft")} onClick={() => router.push(`/admin/pedidos/${o.id}`)}>
+                    <tr key={o.id} className={cx("cursor-pointer border-b border-line-2 last:border-0 hover:bg-surface-2", visibleSel.includes(o.id) && "bg-accent-soft")} onClick={() => router.push(orderHref(o.id))}>
                       <td className="w-10 py-3 pl-4" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" checked={visibleSel.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`Seleccionar ${orderCode(o.number)}`} className="h-4 w-4 accent-[var(--color-accent)]" />
                       </td>
@@ -265,7 +266,7 @@ function OrdersPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link href={`/admin/pedidos/${o.id}`} onClick={(e) => e.stopPropagation()} className="text-[13px] font-medium text-accent hover:underline">
+                        <Link href={orderHref(o.id)} onClick={(e) => e.stopPropagation()} className="text-[13px] font-medium text-accent hover:underline">
                           Abrir
                         </Link>
                       </td>
@@ -280,7 +281,7 @@ function OrdersPage() {
                   <label className="flex items-center py-3.5 pr-1 pl-4">
                     <input type="checkbox" checked={visibleSel.includes(o.id)} onChange={() => toggle(o.id)} aria-label={`Seleccionar ${orderCode(o.number)}`} className="h-4 w-4 accent-[var(--color-accent)]" />
                   </label>
-                  <Link href={`/admin/pedidos/${o.id}`} className="block min-w-0 flex-1 py-3 pr-4 pl-2">
+                  <Link href={orderHref(o.id)} className="block min-w-0 flex-1 py-3 pr-4 pl-2">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{clientName(o.clientId)}</p>

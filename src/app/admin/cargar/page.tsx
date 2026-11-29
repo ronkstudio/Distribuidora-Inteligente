@@ -15,6 +15,7 @@ import { parseOrderText } from "@/lib/services/parser";
 import { priceForClient } from "@/lib/services/pricing";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtMoney, orderCode } from "@/lib/utils/format";
+import { orderHref } from "@/lib/routes";
 
 type Mode = "manual" | "texto" | "archivo";
 const EXAMPLE = "Hola, mandame 5 aceites de 900 ml, 2 cajas de fideos, 10 paquetes de yerba y 3 lavandinas de 2 litros. Gracias.";
@@ -100,7 +101,7 @@ function LoadOrder() {
         }),
       "Pedido creado",
     );
-    if (order) router.push(`/admin/pedidos/${order.id}`);
+    if (order) router.push(orderHref(order.id));
   };
 
   return (

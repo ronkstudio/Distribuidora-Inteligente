@@ -15,6 +15,7 @@ import { useStore } from "@/lib/store/StoreProvider";
 import { downloadCSV } from "@/lib/utils/csv";
 import { dayKey, fmtDateTime, fmtMoney0, fmtNum, orderCode } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
+import { orderHref } from "@/lib/routes";
 
 type ManualType = "ingreso" | "egreso" | "ajuste";
 
@@ -134,7 +135,7 @@ function RestockPanel({ rows, onMove }: { rows: RestockRow[]; onMove: (r: Restoc
             <Button size="sm" onClick={exportCsv} icon={<Download className="h-3.5 w-3.5" />}>
               CSV
             </Button>
-            <LinkButton size="sm" href="/imprimir?tipo=reposicion" icon={<Printer className="h-3.5 w-3.5" />}>
+            <LinkButton size="sm" href="/imprimir/?tipo=reposicion" icon={<Printer className="h-3.5 w-3.5" />}>
               Imprimir
             </LinkButton>
           </>
@@ -410,7 +411,7 @@ function InventoryPage() {
                       </td>
                       <td className="px-4 py-2 text-ink-3">
                         {order ? (
-                          <Link href={`/admin/pedidos/${order.id}`} className="font-mono text-accent hover:underline">
+                          <Link href={orderHref(order.id)} className="font-mono text-accent hover:underline">
                             {orderCode(order.number)}
                           </Link>
                         ) : (

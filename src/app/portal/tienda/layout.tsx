@@ -2,23 +2,26 @@
 
 import { ClipboardList, Home, LayoutGrid, LogOut, ShoppingCart } from "lucide-react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
 import { PortalProvider, usePortal } from "@/components/portal/PortalContext";
 import { cx } from "@/components/ui/primitives";
 import { fmtMoney } from "@/lib/utils/format";
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { view, count, total, base } = usePortal();
+  const { view, count, total, link } = usePortal();
   const pathname = usePathname();
   const nav = [
-    { href: base, label: "Inicio", icon: Home, exact: true },
-    { href: `${base}/catalogo`, label: "Catálogo", icon: LayoutGrid },
-    { href: `${base}/carrito`, label: "Carrito", icon: ShoppingCart, badge: count },
-    { href: `${base}/pedidos`, label: "Mis pedidos", icon: ClipboardList },
+    { path: "", href: link(""), label: "Inicio", icon: Home },
+    { path: "/catalogo", href: link("/catalogo"), label: "Catálogo", icon: LayoutGrid },
+    { path: "/carrito", href: link("/carrito"), label: "Carrito", icon: ShoppingCart, badge: count },
+    { path: "/pedidos", href: link("/pedidos"), label: "Mis pedidos", icon: ClipboardList },
   ];
-  const isActive = (n: (typeof nav)[number]) => (n.exact ? pathname === n.href : pathname.startsWith(n.href));
-  const showCartBar = count > 0 && !pathname.startsWith(`${base}/carrito`) && !pathname.includes("/pedido/");
+  // pathname no incluye la consulta (?c=…): se compara solo la ruta.
+  const here = pathname.replace(/\/$/, "");
+  const isActive = (n: (typeof nav)[number]) => here === `/portal/tienda${n.path}`;
+  const showCartBar = count > 0 && here !== "/portal/tienda/carrito" && here !== "/portal/tienda/pedido";
 
   return (
     <div className="min-h-screen bg-surface-2 pb-24 md:pb-10">
@@ -30,7 +33,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </div>
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link href={base} className="flex min-w-0 items-center gap-2.5">
+          <Link href={link("")} className="flex min-w-0 items-center gap-2.5">
             <Logo size={30} />
             <span className="truncate text-[15px] font-semibold">{view.business.name}</span>
           </Link>
@@ -42,7 +45,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link href={`${base}/carrito`} className="relative flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-white hover:bg-accent-hover">
+            <Link href={link(`/carrito`)} className="relative flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-white hover:bg-accent-hover">
               <ShoppingCart className="h-4 w-4" />
               <span className="tabular hidden sm:inline">{fmtMoney(total)}</span>
               {count > 0 && <span className="tabular rounded-full bg-white/25 px-1.5 text-[12px]">{count}</span>}
@@ -57,7 +60,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-6xl px-4 py-5 md:py-8">{children}</main>
 
       {showCartBar && (
-        <Link href={`${base}/carrito`} className="fixed inset-x-3 bottom-[72px] z-30 flex items-center justify-between rounded-xl bg-navy px-4 py-3 text-white shadow-[var(--shadow-pop)] md:hidden">
+        <Link href={link(`/carrito`)} className="fixed inset-x-3 bottom-[72px] z-30 flex items-center justify-between rounded-xl bg-navy px-4 py-3 text-white shadow-[var(--shadow-pop)] md:hidden">
           <span className="text-sm">
             {count} {count === 1 ? "unidad" : "unidades"} en el carrito
           </span>
@@ -78,8 +81,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function PortalLayout({ children }: { children: React.ReactNode }) {
-  const { clientId } = useParams<{ clientId: string }>();
+function PortalRoot({ children }: { children: React.ReactNode }) {
+  const clientId = useSearchParams().get("c") ?? "";
   return (
     <PortalProvider
       clientId={clientId}
@@ -94,5 +97,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     >
       <Shell>{children}</Shell>
     </PortalProvider>
+  );
+}
+
+export default function PortalLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense>
+      <PortalRoot>{children}</PortalRoot>
+    </Suspense>
   );
 }

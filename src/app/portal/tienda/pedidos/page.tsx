@@ -13,7 +13,7 @@ import type { PortalOrder } from "@/lib/services/portal";
 import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
 
 function MyOrders() {
-  const { view, base, replace, add, cart } = usePortal();
+  const { view, link, replace, add, cart } = usePortal();
   const router = useRouter();
   const sp = useSearchParams();
   const confirm = useConfirm();
@@ -38,7 +38,7 @@ function MyOrders() {
       replace(lines.map((i) => ({ productId: i.productId, presentationId: i.presentationId, quantity: i.quantity })));
     }
     toast.info(`Productos cargados con los precios vigentes${missing ? ` (${missing} ya no están disponibles)` : ""}. Revisá cantidades antes de confirmar.`);
-    router.push(`${base}/carrito`);
+    router.push(link(`/carrito`));
   };
 
   useEffect(() => {
@@ -53,7 +53,7 @@ function MyOrders() {
   if (view.orders.length === 0) {
     return (
       <div className="rounded-xl border border-line bg-surface">
-        <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Todavía no hiciste pedidos" action={<Link href={`${base}/catalogo`} className="text-sm font-medium text-accent">Ir al catálogo</Link>} />
+        <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="Todavía no hiciste pedidos" action={<Link href={link(`/catalogo`)} className="text-sm font-medium text-accent">Ir al catálogo</Link>} />
       </div>
     );
   }

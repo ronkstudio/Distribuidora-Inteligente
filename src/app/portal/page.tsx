@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Info, Store } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { useDb } from "@/lib/store/StoreProvider";
+import { portalHref } from "@/lib/routes";
 
 export default function PortalAccess() {
   const db = useDb();
@@ -29,7 +30,7 @@ export default function PortalAccess() {
         <ul className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
           {clients.map((c) => (
             <li key={c.id} className="border-b border-line-2 last:border-0">
-              <Link href={`/portal/${c.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
+              <Link href={portalHref(c.id)} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent">
                   <Store className="h-4 w-4" />
                 </span>
@@ -45,7 +46,7 @@ export default function PortalAccess() {
           ))}
         </ul>
         <p className="mt-4 text-center text-[12px] text-ink-3">
-          Cada comercio también tiene su enlace directo (por ejemplo <span className="font-mono">/portal/{clients[0]?.id}</span>), que la distribuidora puede compartir.
+          Cada comercio también tiene su enlace directo (por ejemplo <span className="font-mono">{portalHref(clients[0]?.id ?? "")}</span>), que la distribuidora puede compartir.
         </p>
       </div>
     </main>

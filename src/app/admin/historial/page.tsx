@@ -9,6 +9,7 @@ import type { AuditEntity } from "@/lib/domain/types";
 import { useDb } from "@/lib/store/StoreProvider";
 import { dayKey, fmtDateTime } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
+import { orderHref, clientHref } from "@/lib/routes";
 
 const ENTITY: Record<AuditEntity, { label: string; tone: Tone }> = {
   pedido: { label: "Pedido", tone: "blue" },
@@ -58,9 +59,9 @@ export default function HistoryPage() {
 
   const link = (entity: AuditEntity, refId?: string) => {
     if (!refId) return null;
-    if (entity === "pedido" && db.orders.some((o) => o.id === refId)) return `/admin/pedidos/${refId}`;
-    if (entity === "cliente" && db.clients.some((c) => c.id === refId)) return `/admin/clientes/${refId}`;
-    if (entity === "inventario" && db.orders.some((o) => o.id === refId)) return `/admin/pedidos/${refId}`;
+    if (entity === "pedido" && db.orders.some((o) => o.id === refId)) return orderHref(refId);
+    if (entity === "cliente" && db.clients.some((c) => c.id === refId)) return clientHref(refId);
+    if (entity === "inventario" && db.orders.some((o) => o.id === refId)) return orderHref(refId);
     return null;
   };
 

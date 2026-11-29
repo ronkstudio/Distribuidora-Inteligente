@@ -86,13 +86,13 @@ export function BulkOrderBar({ ids, onClear }: { ids: string[]; onClear: () => v
             ))}
           </Select>
         )}
-        <Link href={`/imprimir?tipo=preparacion&ids=${q}`} className={LINK}>
+        <Link href={`/imprimir/?tipo=preparacion&ids=${q}`} className={LINK}>
           <ClipboardCheck className="h-3.5 w-3.5" /> Hoja de preparación
         </Link>
-        <Link href={`/imprimir?tipo=reparto&ids=${q}`} className={LINK}>
+        <Link href={`/imprimir/?tipo=reparto&ids=${q}`} className={LINK}>
           <Truck className="h-3.5 w-3.5" /> Hoja de reparto
         </Link>
-        <Link href={`/imprimir?tipo=remito&ids=${q}`} className={LINK}>
+        <Link href={`/imprimir/?tipo=remito&ids=${q}`} className={LINK}>
           <FileText className="h-3.5 w-3.5" /> Remitos
         </Link>
         <Button size="sm" variant="ghost" onClick={onClear} className="ml-auto !text-white/80 hover:!bg-white/10" icon={<X className="h-3.5 w-3.5" />}>

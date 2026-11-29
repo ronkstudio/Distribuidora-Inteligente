@@ -10,7 +10,7 @@ import { usePortal } from "@/components/portal/PortalContext";
 import { fmtDate, fmtMoney, orderCode } from "@/lib/utils/format";
 
 export default function PortalHome() {
-  const { view, base } = usePortal();
+  const { view, link } = usePortal();
   const router = useRouter();
   const [q, setQ] = useState("");
   const first = view.client.contactName.split(" ")[0];
@@ -43,7 +43,7 @@ export default function PortalHome() {
           className="relative mt-5 max-w-xl"
           onSubmit={(e) => {
             e.preventDefault();
-            router.push(`${base}/catalogo${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+            router.push(link(q ? `/catalogo?q=${encodeURIComponent(q)}` : "/catalogo"));
           }}
         >
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-4" />
@@ -56,7 +56,7 @@ export default function PortalHome() {
         <h2 className="mb-3 text-base font-semibold">Categorías</h2>
         <div className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {view.categories.map((c) => (
-            <Link key={c.id} href={`${base}/catalogo?cat=${c.id}`} className="shrink-0 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink-2 hover:border-accent-line hover:text-accent">
+            <Link key={c.id} href={link(`/catalogo?cat=${c.id}`)} className="shrink-0 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink-2 hover:border-accent-line hover:text-accent">
               {c.name}
             </Link>
           ))}
@@ -73,10 +73,10 @@ export default function PortalHome() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Link href={`${base}/pedidos`} className="flex h-9 items-center rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-surface-2">
+            <Link href={link(`/pedidos`)} className="flex h-9 items-center rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-surface-2">
               Ver pedidos
             </Link>
-            <Link href={`${base}/pedidos?repetir=${lastOrder.id}`} className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-white hover:bg-accent-hover">
+            <Link href={link(`/pedidos?repetir=${lastOrder.id}`)} className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-white hover:bg-accent-hover">
               <Repeat className="h-4 w-4" /> Repetir
             </Link>
           </div>
@@ -99,7 +99,7 @@ export default function PortalHome() {
       <section className="mt-8">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">Productos destacados</h2>
-          <Link href={`${base}/catalogo`} className="flex items-center gap-1 text-sm font-medium text-accent">
+          <Link href={link(`/catalogo`)} className="flex items-center gap-1 text-sm font-medium text-accent">
             Ver catálogo <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

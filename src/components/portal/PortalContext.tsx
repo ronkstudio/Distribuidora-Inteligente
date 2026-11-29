@@ -5,6 +5,7 @@ import type { ID } from "@/lib/domain/types";
 import { portalView, type PortalView } from "@/lib/services/portal";
 import { useDb } from "@/lib/store/StoreProvider";
 import { round2 } from "@/lib/utils/format";
+import { portalHref } from "@/lib/routes";
 
 export interface CartLine {
   productId: ID;
@@ -24,7 +25,8 @@ interface Ctx {
   priced: { line: CartLine; name: string; size: string; presentationName: string; price: number; subtotal: number; availability: string; image?: string; categoryId: string; factor: number }[];
   total: number;
   count: number;
-  base: string;
+  /** Ruta dentro del portal de este comercio: link("/catalogo?cat=x"). */
+  link: (path: string) => string;
 }
 
 const PortalCtx = createContext<Ctx | null>(null);
@@ -78,7 +80,7 @@ export function PortalProvider({ clientId, children, fallback }: { clientId: ID;
   if (!view) return <>{fallback}</>;
   const total = round2(priced.reduce((s, x) => s + x.subtotal, 0));
   const count = priced.reduce((s, x) => s + x.line.quantity, 0);
-  return <PortalCtx.Provider value={{ view, cart, add, setQty, remove, replace, clear, priced, total, count, base: `/portal/${clientId}` }}>{children}</PortalCtx.Provider>;
+  return <PortalCtx.Provider value={{ view, cart, add, setQty, remove, replace, clear, priced, total, count, link: (p: string) => portalHref(clientId, p) }}>{children}</PortalCtx.Provider>;
 }
 
 export function usePortal() {

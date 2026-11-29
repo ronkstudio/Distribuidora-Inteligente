@@ -2,8 +2,8 @@
 
 import { ArrowLeft, ExternalLink, FilePlus2, Mail, MapPin, Pencil, Phone, Repeat } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { ClientForm } from "@/components/ClientForm";
 import { ProductThumb, StatusBadge } from "@/components/domain";
 import { Modal } from "@/components/ui/Modal";
@@ -14,9 +14,10 @@ import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
 import { clientStats } from "@/lib/services/stats";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtDate, fmtDateTime, fmtMoney, fmtMoney0, fmtRelative, orderCode } from "@/lib/utils/format";
+import { orderHref, portalHref } from "@/lib/routes";
 
-export default function ClientProfile() {
-  const { id } = useParams<{ id: string }>();
+function ClientProfile() {
+  const id = useSearchParams().get("id") ?? "";
   const { db, mutate } = useStore();
   const router = useRouter();
   const client = db.clients.find((c) => c.id === id);
@@ -52,10 +53,10 @@ export default function ClientProfile() {
           <Button icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(true)}>
             Editar
           </Button>
-          <LinkButton href={`/portal/${client.id}`} icon={<ExternalLink className="h-4 w-4" />}>
+          <LinkButton href={portalHref(client.id)} icon={<ExternalLink className="h-4 w-4" />}>
             Ver su portal
           </LinkButton>
-          <LinkButton href={`/admin/cargar?cliente=${client.id}`} variant="primary" icon={<FilePlus2 className="h-4 w-4" />}>
+          <LinkButton href={`/admin/cargar/?cliente=${client.id}`} variant="primary" icon={<FilePlus2 className="h-4 w-4" />}>
             Nuevo pedido
           </LinkButton>
         </div>
@@ -93,7 +94,7 @@ export default function ClientProfile() {
                     </button>
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="tabular text-sm font-semibold">{fmtMoney(orderTotals(o).total)}</span>
-                      <Button size="sm" icon={<Repeat className="h-3.5 w-3.5" />} onClick={() => router.push(`/admin/cargar?repetir=${o.id}`)}>
+                      <Button size="sm" icon={<Repeat className="h-3.5 w-3.5" />} onClick={() => router.push(`/admin/cargar/?repetir=${o.id}`)}>
                         Repetir pedido
                       </Button>
                     </div>
@@ -162,7 +163,7 @@ export default function ClientProfile() {
                   </option>
                 ))}
               </Select>
-              <Link href={`/admin/listas?lista=${client.priceListId}`} className="mt-2 inline-block text-[13px] font-medium text-accent hover:underline">
+              <Link href={`/admin/listas/?lista=${client.priceListId}`} className="mt-2 inline-block text-[13px] font-medium text-accent hover:underline">
                 Ver precios de la lista
               </Link>
             </div>
@@ -186,8 +187,8 @@ export default function ClientProfile() {
         footer={
           view && (
             <>
-              <LinkButton href={`/admin/pedidos/${view.id}`}>Abrir pedido</LinkButton>
-              <Button variant="primary" icon={<Repeat className="h-4 w-4" />} onClick={() => router.push(`/admin/cargar?repetir=${view.id}`)}>
+              <LinkButton href={orderHref(view.id)}>Abrir pedido</LinkButton>
+              <Button variant="primary" icon={<Repeat className="h-4 w-4" />} onClick={() => router.push(`/admin/cargar/?repetir=${view.id}`)}>
                 Repetir pedido
               </Button>
             </>
@@ -220,5 +221,13 @@ export default function ClientProfile() {
         )}
       </Modal>
     </>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <ClientProfile />
+    </Suspense>
   );
 }

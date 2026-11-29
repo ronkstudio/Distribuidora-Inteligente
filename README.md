@@ -4,6 +4,12 @@ Plataforma web para distribuidoras y mayoristas: convierte pedidos desordenados 
 
 > **Versión de demostración.** Datos ficticios, guardados en el navegador (localStorage). No hay autenticación real: el acceso al panel y al portal es de demostración.
 
+## Ver la demo online
+
+<https://ronkstudio.github.io/Distribuidora-Inteligente/>
+
+Se publica sola en GitHub Pages con cada push a `main` (workflow `.github/workflows/pages.yml`). Cada navegador tiene sus propios datos de demostración: lo que cargás en tu celular no aparece en otra computadora.
+
 ## Cómo ejecutarlo
 
 Requisito: **Node.js 22 o superior** (la versión LTS actual). Descargalo de <https://nodejs.org> e instalalo. El script `test:domain` ejecuta TypeScript directamente con Node, por eso necesita una versión reciente.
@@ -21,7 +27,7 @@ Otros comandos:
 
 | Comando | Qué hace |
 |---|---|
-| `npm run build` y `npm start` | Build de producción y servidor optimizado |
+| `npm run build` | Genera el sitio estático en `out/` (el que se publica en GitHub Pages) |
 | `npm run typecheck` | Chequeo de tipos TypeScript |
 | `npm run test:domain` | Pruebas automáticas de la lógica de negocio (stock, precios, intérprete, reglas, operaciones en lote, preparación, reparto, reposición, CSV) |
 
@@ -46,7 +52,7 @@ Para volver a los datos iniciales: **Configuración → Restaurar datos demo**.
 - **Hoja de reparto**: pedidos confirmados, con las paradas agrupadas por localidad, con dirección, teléfono, bultos, importe y espacio para firma.
 - **Sugerencia de reposición**: productos en el mínimo o por debajo, contando lo comprometido en pedidos abiertos sin reserva. Objetivo: el mayor entre 2 × mínimo y lo vendido en 30 días (pedidos confirmados en adelante), redondeado al bulto de compra.
 
-**Portal de compradores** (`/portal`, o el enlace directo `/portal/<id-cliente>`)
+**Portal de compradores** (`/portal`, o el enlace directo `/portal/tienda/?c=<id-cliente>`)
 - Inicio con búsqueda, categorías, productos comprados antes y destacados; catálogo con el precio de **ese** cliente; carrito; confirmación con número de pedido; historial y **repetir pedido**.
 - Diseñado primero para celular (navegación inferior y barra de carrito).
 - Cada pedido del portal aparece en el panel como *Recibido* (o *Pendiente de revisión*, según la configuración).
@@ -78,6 +84,7 @@ src/
     utils/       formato, ids, archivos
   components/    UI reutilizable (ui/), editor de ítems, buscador de productos, portal/
   app/           rutas: /admin/*, /portal/*, /imprimir (documentos)
+  lib/routes.ts  rutas con identificadores como parámetros (?id=…), para poder publicar como sitio estático
 scripts/domain-tests.ts   pruebas de la lógica
 ```
 
