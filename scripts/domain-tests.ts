@@ -6,7 +6,7 @@ import { createSeedDatabase } from "../src/lib/data/seed.ts";
 import { available } from "../src/lib/services/inventory.ts";
 import { changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from "../src/lib/services/orders.ts";
 import { parseOrderText } from "../src/lib/services/parser.ts";
-import { orderTotals, priceForClient, setListPrice } from "../src/lib/services/pricing.ts";
+import { applyBulkPrices, orderTotals, priceForClient, roundPrice, setListPrice } from "../src/lib/services/pricing.ts";
 import { checkItems } from "../src/lib/services/validation.ts";
 import { dashboardStats } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
@@ -150,6 +150,24 @@ console.log("Operaciones en lote, preparación, reparto y reposición");
   const rs = restockSuggestions(d2);
   ok(rs.length > 0 && rs.every((r) => r.projected <= r.product.minStock && r.suggestedUnits > 0 && r.suggestedUnits % r.purchase.factor === 0), "reposición: solo bajo mínimo y en bultos enteros");
   ok(rs.every((r) => r.projected + r.suggestedUnits >= r.target), "reposición: lo sugerido alcanza el objetivo");
+}
+console.log("Actualización masiva de precios");
+{
+  const d3 = createSeedDatabase();
+  const p = d3.products.find((x) => x.sku === "ALM-001")!;
+  const hist = d3.orders.find((o) => o.items.some((i) => i.productId === p.id))!;
+  const histPrice = hist.items.find((i) => i.productId === p.id)!.unitPrice;
+  const r = applyBulkPrices(d3, { productIds: [p.id], pct: 8, roundTo: 10, includeListPrices: true, includeCost: false });
+  ok(p.price === roundPrice(2650 * 1.08, 10) && p.price === 2860, "base: 2650 +8 % redondeado a $10 = 2860");
+  ok(r.listChanges === 1 && d3.priceLists.find((l) => l.id === "pl_may")!.prices[p.id] === 2580, "precio propio de lista también actualizado");
+  ok(hist.items.find((i) => i.productId === p.id)!.unitPrice === histPrice, "pedidos anteriores conservan su precio");
+  let threw = false;
+  try {
+    applyBulkPrices(d3, { productIds: [p.id], pct: 0, roundTo: 0, includeListPrices: false, includeCost: false });
+  } catch {
+    threw = true;
+  }
+  ok(threw, "rechaza porcentaje cero");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

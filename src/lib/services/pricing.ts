@@ -66,6 +66,76 @@ export function setBasePrice(db: Database, productId: ID, price: number, note?: 
   product.updatedAt = nowISO();
 }
 
+/* ---------------- Actualización masiva (inflación) ---------------- */
+
+export interface BulkPriceInput {
+  /** Productos alcanzados (vacío = ninguno). */
+  productIds: ID[];
+  /** Porcentaje a aplicar: 8 = +8 %, -5 = −5 %. */
+  pct: number;
+  /** Redondeo del precio por unidad base: 0 = sin redondeo, 10/50/100 = al múltiplo más cercano. */
+  roundTo: 0 | 1 | 10 | 50 | 100;
+  /** Aplicar también a los precios propios fijados en listas (si no, quedan desactualizados). */
+  includeListPrices: boolean;
+  /** Actualizar también el costo (cuando el aumento viene del proveedor). */
+  includeCost: boolean;
+}
+
+export function roundPrice(v: number, to: BulkPriceInput["roundTo"]) {
+  if (!to) return round2(v);
+  return Math.max(to, Math.round(v / to) * to);
+}
+
+/** Vista previa: precio actual y nuevo de cada producto. No modifica nada. */
+export function previewBulkPrices(db: Database, input: BulkPriceInput) {
+  const f = 1 + input.pct / 100;
+  return input.productIds
+    .map((id) => db.products.find((p) => p.id === id))
+    .filter((p): p is Product => !!p)
+    .map((p) => {
+      const own = db.priceLists.filter((l) => typeof l.prices[p.id] === "number").length;
+      return { product: p, oldPrice: p.price, newPrice: roundPrice(p.price * f, input.roundTo), oldCost: p.cost, newCost: input.includeCost ? round2(p.cost * f) : p.cost, listPrices: own };
+    });
+}
+
+/**
+ * Aplica un ajuste porcentual a muchos productos a la vez. Queda registrado en el
+ * historial de precios de cada producto. Los pedidos ya cargados no cambian
+ * (tienen su precio congelado); los nuevos usan el precio actualizado.
+ */
+export function applyBulkPrices(db: Database, input: BulkPriceInput) {
+  if (!Number.isFinite(input.pct) || input.pct === 0) throw new Error("Ingresá un porcentaje distinto de cero");
+  if (input.pct <= -90 || input.pct > 300) throw new Error("El porcentaje debe estar entre -90 % y +300 %");
+  const rows = previewBulkPrices(db, input);
+  if (!rows.length) throw new Error("No hay productos seleccionados");
+  const at = nowISO();
+  const f = 1 + input.pct / 100;
+  const note = `Actualización masiva ${input.pct > 0 ? "+" : ""}${input.pct} %`;
+  let listChanges = 0;
+  for (const r of rows) {
+    const p = r.product;
+    if (r.newPrice !== p.price) {
+      db.priceChanges.unshift({ id: uid("pc"), at, productId: p.id, priceListId: null, oldPrice: p.price, newPrice: r.newPrice, note });
+      p.price = r.newPrice;
+    }
+    if (input.includeCost) p.cost = r.newCost;
+    if (input.includeListPrices) {
+      for (const l of db.priceLists) {
+        const old = l.prices[p.id];
+        if (typeof old !== "number") continue;
+        const nw = roundPrice(old * f, input.roundTo);
+        if (nw === old) continue;
+        l.prices[p.id] = nw;
+        db.priceChanges.unshift({ id: uid("pc"), at, productId: p.id, priceListId: l.id, oldPrice: old, newPrice: nw, note });
+        listChanges++;
+      }
+    }
+    p.updatedAt = at;
+  }
+  logAudit(db, "precio", "modificacion", `${note} sobre ${rows.length} productos${listChanges ? ` y ${listChanges} precios de listas` : ""}${input.includeCost ? " (incluye costo)" : ""}`, undefined, at);
+  return { products: rows.length, listChanges };
+}
+
 /* ---------------- Listas de precios ---------------- */
 export type PriceListInput = Pick<PriceList, "name" | "kind" | "description" | "adjustmentPct">;
 

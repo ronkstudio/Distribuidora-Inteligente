@@ -1,10 +1,11 @@
 "use client";
 
-import { History, MoreHorizontal, Package, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { History, MoreHorizontal, Package, Pencil, Plus, Power, Percent, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { ProductThumb, StockBadge, StockText } from "@/components/domain";
 import { ProductForm } from "@/components/ProductForm";
+import { BulkPriceModal } from "@/components/BulkPriceModal";
 import { Modal, useConfirm } from "@/components/ui/Modal";
 import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, Select, cx } from "@/components/ui/primitives";
 import type { Product } from "@/lib/domain/types";
@@ -25,6 +26,7 @@ function ProductsPage() {
   const [form, setForm] = useState<{ open: boolean; product?: Product }>({ open: sp.get("nuevo") === "1" });
   const [historyOf, setHistoryOf] = useState<Product | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
+  const [bulkPrice, setBulkPrice] = useState(false);
   const showCost = db.settings.display.showCostInProducts;
   const catName = (id: string) => db.categories.find((c) => c.id === id)?.name ?? "—";
 
@@ -100,9 +102,14 @@ function ProductsPage() {
         title="Productos"
         description={`${db.products.filter((p) => p.active).length} activos · ${db.categories.length} categorías`}
         actions={
-          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ open: true })}>
-            Nuevo producto
-          </Button>
+          <>
+            <Button icon={<Percent className="h-4 w-4" />} onClick={() => setBulkPrice(true)}>
+              Actualizar precios
+            </Button>
+            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ open: true })}>
+              Nuevo producto
+            </Button>
+          </>
         }
       />
       <div className="scroll-thin -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
@@ -235,6 +242,7 @@ function ProductsPage() {
           </table>
         )}
       </Modal>
+      {bulkPrice && <BulkPriceModal visibleIds={rows.filter((p) => p.active).map((p) => p.id)} onClose={() => setBulkPrice(false)} />}
     </>
   );
 }
