@@ -179,7 +179,14 @@ function ProductsPage() {
                       <td className="px-3 py-2.5 text-ink-2">{catName(p.categoryId)}</td>
                       <td className="px-3 py-2.5 text-[12px] text-ink-3">{p.presentations.map((x) => x.name).join(" · ")}</td>
                       <td className="tabular px-3 py-2.5 text-right font-medium">{fmtMoney(p.price)}</td>
-                      {showCost && <td className="tabular px-3 py-2.5 text-right text-ink-3">{fmtMoney(p.cost)}</td>}
+                      {showCost && (
+                        <td className="tabular px-3 py-2.5 text-right text-ink-3">
+                          {fmtMoney(p.cost)}
+                          {p.price > 0 && (
+                            <span className={cx("block text-[11px]", (p.price - p.cost) / p.price < 0.1 ? "font-medium text-bad" : "text-ink-4")}>margen {Math.round(((p.price - p.cost) / p.price) * 100)} %</span>
+                          )}
+                        </td>
+                      )}
                       <td className="px-3 py-2.5 text-right">
                         <StockText product={p} />
                       </td>

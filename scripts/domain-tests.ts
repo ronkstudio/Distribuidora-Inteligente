@@ -4,7 +4,7 @@
  */
 import { createSeedDatabase } from "../src/lib/data/seed.ts";
 import { available } from "../src/lib/services/inventory.ts";
-import { changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from "../src/lib/services/orders.ts";
+import { cancelByClient, changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from "../src/lib/services/orders.ts";
 import { parseOrderText } from "../src/lib/services/parser.ts";
 import { applyBulkPrices, orderTotals, priceForClient, roundPrice, setListPrice } from "../src/lib/services/pricing.ts";
 import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
@@ -291,6 +291,19 @@ console.log("Respaldo y resumen");
   ok(bad === 4, "rechaza archivos ajenos, corruptos o de otra versión");
   const txt = orderSummaryText(d9, d9.orders[0], { statusLabel: "Recibido" });
   ok(txt.includes(orderCode(d9.orders[0].number)) && txt.includes("Total") && d9.orders[0].items.every((i) => txt.includes(i.productName)), "resumen del pedido con código, ítems y total");
+}
+console.log("Cancelación desde el portal");
+{
+  const d10 = createSeedDatabase();
+  const mine = d10.orders.find((o) => o.clientId === "cli_kiosco24" && o.status === "recibido")!;
+  const other = d10.orders.find((o) => o.clientId !== "cli_kiosco24" && o.status === "recibido")!;
+  const confirmed = d10.orders.find((o) => o.status === "confirmado")!;
+  let e1 = false, e2 = false;
+  try { cancelByClient(d10, "cli_kiosco24", other.id); } catch { e1 = true; }
+  try { cancelByClient(d10, confirmed.clientId, confirmed.id); } catch { e2 = true; }
+  ok(e1 && e2, "no puede cancelar pedidos de otro comercio ni ya confirmados");
+  cancelByClient(d10, "cli_kiosco24", mine.id);
+  ok(mine.status === "cancelado" && mine.history.some((h) => h.actor.startsWith("Portal")), "cancela su pedido sin confirmar y queda registrado");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

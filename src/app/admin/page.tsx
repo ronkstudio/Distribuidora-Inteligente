@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActivityChart } from "@/components/ActivityChart";
 import { ReorderCard } from "@/components/ReorderCard";
+import { NextRouteCard } from "@/components/NextRouteCard";
 import { StatusBadge } from "@/components/domain";
 import { Card, CardHeader, LinkButton, PageHeader, Stat } from "@/components/ui/primitives";
 import { useDb } from "@/lib/store/StoreProvider";
@@ -224,6 +225,7 @@ export default function Dashboard() {
         </Card>
 
         <div className="space-y-6">
+          <NextRouteCard />
           <ReorderCard />
         <Card padded={false}>
           <CardHeader title="Accesos rápidos" />

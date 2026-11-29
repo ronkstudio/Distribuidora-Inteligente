@@ -149,6 +149,18 @@ export function changeStatus(db: Database, orderId: ID, to: OrderStatus, opts: S
   return order;
 }
 
+/** Estados en los que el comercio puede cancelar desde el portal (todavía no confirmado). */
+export const CLIENT_CANCELLABLE: OrderStatus[] = ["recibido", "pendiente_revision"];
+
+/** Cancelación pedida por el comercio desde el portal: solo sus pedidos y antes de la confirmación. */
+export function cancelByClient(db: Database, clientId: ID, orderId: ID, reason?: string) {
+  const order = db.orders.find((o) => o.id === orderId && o.clientId === clientId);
+  if (!order) throw new Error("Pedido no encontrado");
+  if (!CLIENT_CANCELLABLE.includes(order.status)) throw new Error("El pedido ya fue confirmado: comunicate con la distribuidora para modificarlo");
+  const client = db.clients.find((c) => c.id === clientId);
+  return changeStatus(db, orderId, "cancelado", { actor: `Portal: ${client?.name ?? ""}`, note: reason?.trim() ? `Cancelado por el cliente: ${reason.trim()}` : "Cancelado por el cliente" });
+}
+
 export function reserveStockManually(db: Database, orderId: ID, actor = "Administrador") {
   const order = db.orders.find((o) => o.id === orderId);
   if (!order) throw new Error("Pedido inexistente");

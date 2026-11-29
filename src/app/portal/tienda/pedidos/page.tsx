@@ -9,17 +9,26 @@ import { usePortal } from "@/components/portal/PortalContext";
 import { useConfirm } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { EmptyState, cx } from "@/components/ui/primitives";
+import { CLIENT_CANCELLABLE, cancelByClient } from "@/lib/services/orders";
 import type { PortalOrder } from "@/lib/services/portal";
+import { useStore } from "@/lib/store/StoreProvider";
 import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
 
 function MyOrders() {
   const { view, link, replace, add, cart } = usePortal();
+  const { mutate } = useStore();
   const router = useRouter();
   const sp = useSearchParams();
   const confirm = useConfirm();
   const toast = useToast();
   const [open, setOpen] = useState<string | null>(null);
   const handled = useRef(false);
+
+  /** El comercio puede cancelar mientras la distribuidora no lo confirmó. */
+  const cancel = async (o: PortalOrder) => {
+    const ok = await confirm({ title: `¿Cancelar el pedido ${orderCode(o.number)}?`, message: "La distribuidora todavía no lo confirmó, así que se cancela en el momento.", confirmLabel: "Cancelar pedido", cancelLabel: "No, volver", danger: true });
+    if (ok) mutate((d) => cancelByClient(d, view.client.id, o.id), "Pedido cancelado");
+  };
 
   /** Repetir: carga los mismos productos en el carrito con precios vigentes. */
   const repeat = async (o: PortalOrder) => {
@@ -103,9 +112,16 @@ function MyOrders() {
                   ))}
                 </ul>
                 <p className="mt-2 text-[11px] text-ink-3">Precios al momento del pedido.</p>
-                <button onClick={() => repeat(o)} className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-accent text-sm font-medium text-white hover:bg-accent-hover sm:w-auto sm:px-4">
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <button onClick={() => repeat(o)} className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-accent text-sm font-medium text-white hover:bg-accent-hover sm:w-auto sm:px-4">
                   <Repeat className="h-4 w-4" /> Repetir este pedido
                 </button>
+                  {CLIENT_CANCELLABLE.includes(o.status) && (
+                    <button onClick={() => cancel(o)} className="flex h-9 w-full items-center justify-center rounded-lg border border-bad-line bg-surface text-sm font-medium text-bad hover:bg-bad-soft sm:w-auto sm:px-4">
+                      Cancelar pedido
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </li>
