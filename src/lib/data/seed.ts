@@ -7,9 +7,11 @@
  */
 import { SCHEMA_VERSION } from "../domain/constants.ts";
 import type { Client, Database, OrderChannel, OrderStatus, PriceList, Product } from "../domain/types.ts";
+import { registerPayment } from "../services/accounts.ts";
 import { logAudit } from "../services/audit.ts";
 import { applyMovement } from "../services/inventory.ts";
 import { changeStatus, createOrder } from "../services/orders.ts";
+import { orderTotals } from "../services/pricing.ts";
 
 const CATEGORIES = [
   ["cat_alm", "Almacén"],
@@ -92,13 +94,13 @@ const PRICE_LISTS: Omit<PriceList, "createdAt" | "prices">[] = [
 ];
 
 const CLIENTS: Omit<Client, "createdAt">[] = [
-  { id: "cli_donpedro", name: "Almacén Don Pedro", legalName: "Gómez Pedro Alberto", cuit: "20-28765432-1", contactName: "Pedro Gómez", phone: "11 5555-0101", email: "donpedro@demo.local", address: "Av. Rivadavia 17250", city: "Haedo", priceListId: "pl_may", active: true, notes: "Prefiere entregas por la mañana. Paga en efectivo." },
+  { id: "cli_donpedro", name: "Almacén Don Pedro", legalName: "Gómez Pedro Alberto", cuit: "20-28765432-1", contactName: "Pedro Gómez", phone: "11 5555-0101", email: "donpedro@demo.local", address: "Av. Rivadavia 17250", city: "Haedo", priceListId: "pl_may", active: true, notes: "Prefiere entregas por la mañana. Paga en efectivo.", creditLimit: 300000 },
   { id: "cli_kiosco24", name: "Kiosco 24", contactName: "Lucía Fernández", phone: "11 5555-0102", email: "kiosco24@demo.local", address: "Belgrano 512", city: "Morón", priceListId: "pl_min", active: true, notes: "Abre las 24 hs. Pedidos chicos y frecuentes." },
   { id: "cli_laesquina", name: "Supermercado La Esquina", legalName: "La Esquina S.R.L.", cuit: "30-71234567-8", contactName: "Marcelo Ruiz", phone: "11 5555-0103", email: "compras@laesquina.demo.local", address: "Av. Gaona 3400", city: "Ramos Mejía", priceListId: "pl_esp", active: true, notes: "Facturación A. Recibe de 7 a 11 hs." },
   { id: "cli_sanmartin", name: "Autoservicio San Martín", legalName: "Autoservicio San Martín S.A.", cuit: "30-70987654-3", contactName: "Jorge Medina", phone: "11 5555-0104", email: "sanmartin@demo.local", address: "San Martín 1890", city: "Ituzaingó", priceListId: "pl_dis", active: true },
   { id: "cli_belgrano", name: "Despensa Belgrano", contactName: "Rosa Paz", phone: "11 5555-0105", address: "Belgrano 2210", city: "Castelar", priceListId: "pl_may", active: true },
   { id: "cli_norte", name: "Minimercado Norte", legalName: "Norte Alimentos S.R.L.", cuit: "30-71555444-2", contactName: "Diego Sosa", phone: "11 5555-0106", email: "mininorte@demo.local", address: "Av. Vergara 980", city: "Hurlingham", priceListId: "pl_may", active: true },
-  { id: "cli_losamigos", name: "Almacén Los Amigos", contactName: "Carlos Ibáñez", phone: "11 5555-0107", address: "Pueyrredón 455", city: "Morón", priceListId: "pl_min", active: true, notes: "Suele pedir por WhatsApp con fotos de la lista." },
+  { id: "cli_losamigos", name: "Almacén Los Amigos", contactName: "Carlos Ibáñez", phone: "11 5555-0107", address: "Pueyrredón 455", city: "Morón", priceListId: "pl_min", active: true, notes: "Suele pedir por WhatsApp con fotos de la lista.", creditLimit: 60000 },
   { id: "cli_avenida", name: "Kiosco Avenida", contactName: "Sofía Romero", phone: "11 5555-0108", email: "kioscoavenida@demo.local", address: "Av. de Mayo 120", city: "Ramos Mejía", priceListId: "pl_min", active: true },
   { id: "cli_elcruce", name: "Bar El Cruce", contactName: "Ernesto Vidal", phone: "11 5555-0109", address: "Rivadavia 990", city: "Morón", priceListId: "pl_min", active: false, notes: "Cerrado temporalmente." },
 ];
@@ -185,6 +187,7 @@ export function createSeedDatabase(now = new Date()): Database {
     clients: CLIENTS.map((c, i) => ({ ...c, createdAt: new Date(now.getTime() - (200 - i * 15) * 86400000).toISOString() })),
     orders: [],
     movements: [],
+    payments: [],
     audit: [],
   };
 
@@ -250,6 +253,19 @@ export function createSeedDatabase(now = new Date()): Database {
       changeStatus(db, order.id, st, { at: at() });
     }
   }
+  // Cobranza: la mayoría de las entregas cobradas; algunas parciales o pendientes para mostrar saldos.
+  const methods = ["efectivo", "transferencia", "transferencia", "cheque"] as const;
+  db.orders
+    .filter((o) => o.status === "entregado")
+    .sort((a, b) => (a.deliveredAt ?? "").localeCompare(b.deliveredAt ?? ""))
+    .forEach((o, i) => {
+      const total = orderTotals(o).total;
+      const share = i % 5 === 1 ? 0 : i % 5 === 3 ? 0.5 : 1;
+      if (!share) return;
+      const at = new Date(Math.min(new Date(o.deliveredAt!).getTime() + 2 * 86400000, now.getTime() - 3600000)).toISOString();
+      registerPayment(db, { clientId: o.clientId, amount: share === 1 ? total : Math.round(total * share), method: methods[i % 4], orderId: o.id, at, note: share < 1 ? "Pago a cuenta" : undefined });
+    });
+  db.payments.sort((a, b) => b.at.localeCompare(a.at));
   db.orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   db.audit.sort((a, b) => b.at.localeCompare(a.at));
   db.movements.sort((a, b) => b.at.localeCompare(a.at));

@@ -15,6 +15,7 @@ import {
   Truck,
   UserPlus,
   Users,
+  Wallet,
   Warehouse,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +26,7 @@ import { Card, CardHeader, LinkButton, PageHeader, Stat } from "@/components/ui/
 import { useDb } from "@/lib/store/StoreProvider";
 import { available } from "@/lib/services/inventory";
 import { orderTotals } from "@/lib/services/pricing";
+import { receivables } from "@/lib/services/accounts";
 import { dashboardStats } from "@/lib/services/stats";
 import { fmtDateTime, fmtMoney, fmtMoney0, orderCode } from "@/lib/utils/format";
 import { orderHref } from "@/lib/routes";
@@ -32,6 +34,7 @@ import { orderHref } from "@/lib/routes";
 export default function Dashboard() {
   const db = useDb();
   const s = useMemo(() => dashboardStats(db), [db]);
+  const rec = useMemo(() => receivables(db), [db]);
   const [showTable, setShowTable] = useState(false);
   const clientName = (id: string) => db.clients.find((c) => c.id === id)?.name ?? "—";
   const latest = db.orders.slice(0, 8);
@@ -83,7 +86,7 @@ export default function Dashboard() {
         <Stat label="En preparación / listos" value={s.preparing} icon={<PackageOpen className="h-4 w-4" />} tone="violet" href="/admin/pedidos/?estado=preparacion" />
         <Stat label="Entregados" value={s.delivered} sub="Total histórico" icon={<Truck className="h-4 w-4" />} tone="green" href="/admin/pedidos/?estado=entregado" />
         <Stat label="Total vendido hoy" value={fmtMoney0(s.soldToday)} sub="Pedidos de hoy, sin cancelados" icon={<DollarSign className="h-4 w-4" />} tone="green" />
-        <Stat label="Clientes activos" value={s.activeClients} icon={<Users className="h-4 w-4" />} href="/admin/clientes" />
+        <Stat label="Por cobrar" value={fmtMoney0(rec.total)} sub={rec.overdue30 > 0 ? `${fmtMoney0(rec.overdue30)} con más de 30 días` : `${rec.clients} clientes con saldo`} icon={<Wallet className="h-4 w-4" />} tone={rec.overdue30 > 0 ? "red" : "blue"} href="/admin/cobranzas" />
         <Stat
           label="Stock bajo o agotado"
           value={s.lowStock.length + s.outOfStock.length}

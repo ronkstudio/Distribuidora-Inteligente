@@ -21,15 +21,27 @@ export class StorageQuotaError extends Error {
   }
 }
 
+/**
+ * Completa campos agregados en versiones posteriores sin perder los datos guardados
+ * (p. ej. la cobranza: `payments`).
+ */
+export function normalize(db: Database): Database {
+  db.payments ??= [];
+  return db;
+}
+
 export class LocalStorageRepository implements DataRepository {
-  constructor(private key = STORAGE_KEY) {}
+  private key: string;
+  constructor(key = STORAGE_KEY) {
+    this.key = key;
+  }
 
   load(): Database {
     try {
       const raw = window.localStorage.getItem(this.key);
       if (raw) {
         const db = JSON.parse(raw) as Database;
-        if (db.schemaVersion === SCHEMA_VERSION) return db;
+        if (db.schemaVersion === SCHEMA_VERSION) return normalize(db);
         // Punto de migración entre versiones del esquema.
       }
     } catch {
@@ -63,7 +75,7 @@ export class LocalStorageRepository implements DataRepository {
     const handler = (e: StorageEvent) => {
       if (e.key !== this.key || !e.newValue) return;
       try {
-        cb(JSON.parse(e.newValue) as Database);
+        cb(normalize(JSON.parse(e.newValue) as Database));
       } catch {
         /* ignorar */
       }

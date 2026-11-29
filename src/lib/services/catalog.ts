@@ -140,6 +140,7 @@ export function validateClient(db: Database, c: ClientInput, id?: ID): Record<st
   const e: Record<string, string> = {};
   if (!c.name.trim()) e.name = "Ingresá el nombre comercial";
   else if (db.clients.some((x) => x.id !== id && norm(x.name) === norm(c.name))) e.name = "Ya existe un cliente con ese nombre";
+  if (c.creditLimit !== undefined && (!Number.isFinite(c.creditLimit) || c.creditLimit < 0)) e.creditLimit = "Límite inválido";
   if (!c.contactName.trim()) e.contactName = "Ingresá el nombre del contacto";
   if (!c.phone.trim()) e.phone = "Ingresá un teléfono";
   else if (c.phone.replace(/\D/g, "").length < 8) e.phone = "Teléfono incompleto";

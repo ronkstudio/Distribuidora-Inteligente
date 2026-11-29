@@ -7,10 +7,13 @@ import { available } from "../src/lib/services/inventory.ts";
 import { changeStatus, createOrder, repeatOrderDraft, updateOrderItems } from "../src/lib/services/orders.ts";
 import { parseOrderText } from "../src/lib/services/parser.ts";
 import { applyBulkPrices, orderTotals, priceForClient, roundPrice, setListPrice } from "../src/lib/services/pricing.ts";
-import { checkItems } from "../src/lib/services/validation.ts";
+import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
+import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
+import { normalize } from "../src/lib/data/repository.ts";
+import { round2 } from "../src/lib/utils/format.ts";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -168,6 +171,49 @@ console.log("Actualización masiva de precios");
     threw = true;
   }
   ok(threw, "rechaza porcentaje cero");
+}
+console.log("Cobranza y cuenta corriente");
+{
+  const d4 = createSeedDatabase();
+  ok(d4.payments.length > 0 && receivables(d4).total > 0, `seed con cobros y saldos (${receivables(d4).clients} clientes deben)`);
+  const p = d4.products.find((x) => x.sku === "ALM-003")!;
+  const pres = p.presentations[0];
+  d4.clients.push({ ...d4.clients[1], id: "cli_test", name: "Cliente Test", creditLimit: 5000 });
+  const mk = () => {
+    const o = createOrder(d4, { clientId: "cli_test", channel: "telefono", status: "confirmado", items: [{ key: "t", productId: p.id, presentationId: pres.id, quantity: 2 }] });
+    for (const s of ["en_preparacion", "listo", "entregado"] as const) changeStatus(d4, o.id, s);
+    return o;
+  };
+  const o1 = mk();
+  const o2 = mk();
+  const t = orderTotals(o1).total;
+  ok(!!o1.deliveredAt && clientAccount(d4, "cli_test").balance === 2 * t, "la deuda nace al entregar");
+  registerPayment(d4, { clientId: "cli_test", amount: t * 1.5, method: "efectivo" });
+  const acc = clientAccount(d4, "cli_test");
+  const s1 = acc.orders.find((x) => x.order.id === o1.id)!;
+  const s2 = acc.orders.find((x) => x.order.id === o2.id)!;
+  ok(s1.state === "pagado" && s2.state === "parcial" && s2.due === round2(t / 2), "cobro imputado FIFO: primero lo más antiguo");
+  ok(acc.balance === round2(t / 2), "saldo = entregado − cobrado");
+  {
+    // Cobro asociado a un pedido: se aplica a ese pedido aunque haya otro más antiguo impago.
+    const o3 = mk();
+    const before = clientAccount(d4, "cli_test").orders.find((x) => x.order.id === o2.id)!.due;
+    registerPayment(d4, { clientId: "cli_test", amount: t, method: "transferencia", orderId: o3.id });
+    const a2 = clientAccount(d4, "cli_test");
+    ok(a2.orders.find((x) => x.order.id === o3.id)!.state === "pagado" && a2.orders.find((x) => x.order.id === o2.id)!.due === before, "cobro de un pedido se aplica a ese pedido");
+  }
+  let threw = false;
+  try { registerPayment(d4, { clientId: "cli_test", amount: 0, method: "efectivo" }); } catch { threw = true; }
+  ok(threw, "rechaza cobro de $0");
+  const big = createOrder(d4, { clientId: "cli_test", channel: "telefono", items: [{ key: "b", productId: p.id, presentationId: pres.id, quantity: 10 }] });
+  ok(orderWarnings(d4, big).some((w) => w.code === "limite_credito"), "avisa si supera el límite de crédito");
+  const balBefore = clientAccount(d4, "cli_test").balance;
+  const pay = d4.payments[0];
+  deletePayment(d4, pay.id);
+  ok(clientAccount(d4, "cli_test").balance === round2(balBefore + pay.amount), "anular un cobro restituye el saldo");
+  const old = JSON.parse(JSON.stringify(createSeedDatabase()));
+  delete old.payments;
+  ok(Array.isArray(normalize(old).payments), "datos guardados de la versión anterior se completan sin perderse");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 

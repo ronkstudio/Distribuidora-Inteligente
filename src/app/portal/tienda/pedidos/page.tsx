@@ -61,6 +61,19 @@ function MyOrders() {
   return (
     <>
       <h1 className="mb-4 text-xl font-semibold">Mis pedidos</h1>
+      <div className="mb-4 rounded-xl border border-line bg-surface p-4">
+        <p className="text-[13px] text-ink-3">Saldo de tu cuenta</p>
+        <p className="tabular text-xl font-semibold">
+          {view.account.balance > 0.009 ? fmtMoney(view.account.balance) : view.account.balance < -0.009 ? `${fmtMoney(-view.account.balance)} a favor` : "Al día"}
+        </p>
+        {view.account.unpaid.length > 0 ? (
+          <p className="mt-1 text-[13px] text-ink-2">
+            Pendiente: {view.account.unpaid.map((u) => `${orderCode(u.number)} (${fmtMoney(u.due)})`).join(", ")}. Coordiná el pago con {view.business.name}.
+          </p>
+        ) : (
+          <p className="mt-1 text-[13px] text-ink-3">No tenés entregas pendientes de pago.</p>
+        )}
+      </div>
       <ul className="space-y-3">
         {view.orders.map((o) => (
           <li key={o.id} className="overflow-hidden rounded-xl border border-line bg-surface">

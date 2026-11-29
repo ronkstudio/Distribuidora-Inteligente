@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { AttachmentList, FileDrop } from "@/components/Attachments";
+import { OrderPaymentCard } from "@/components/OrderPaymentCard";
 import { Money, ProductThumb, StatusBadge } from "@/components/domain";
 import { OrderItemsEditor, useDraftWarnings } from "@/components/OrderItemsEditor";
 import { useConfirm } from "@/components/ui/Modal";
@@ -247,7 +248,8 @@ function OrderDetail() {
           <ul className="mt-1.5 space-y-0.5 text-[13px] text-ink-2">
             {warnings.map((w, i) => (
               <li key={i}>
-                <span className="font-medium">{order.items[w.index]?.productName}</span>: {w.message}
+                {w.index >= 0 && <span className="font-medium">{order.items[w.index]?.productName}: </span>}
+                {w.message}
               </li>
             ))}
           </ul>
@@ -470,6 +472,8 @@ function OrderDetail() {
               </dl>
             )}
           </Card>
+
+          <OrderPaymentCard order={order} />
 
           <Card padded={false}>
             <CardHeader title="Entrega y recepción" />

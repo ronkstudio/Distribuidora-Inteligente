@@ -306,7 +306,10 @@ function Route({ db, ids }: { db: Database; ids: string[] }) {
                     {s.order.notes && <p className="text-[11px] text-ink-3">{s.order.notes}</p>}
                   </td>
                   <td className={`${td} tabular text-right`}>{fmtNum(s.packages)}</td>
-                  <td className={`${td} tabular text-right font-medium`}>{fmtMoney(s.total)}</td>
+                  <td className={`${td} tabular text-right font-medium`}>
+                    {fmtMoney(s.total)}
+                    {s.previousBalance > 0 && <span className="block text-[11px] font-normal text-ink-3">+ saldo ant. {fmtMoney(s.previousBalance)}</span>}
+                  </td>
                   <td className={td} />
                 </tr>
               ))}

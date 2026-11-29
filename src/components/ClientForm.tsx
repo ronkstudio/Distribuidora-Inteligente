@@ -20,8 +20,8 @@ export function ClientForm({ open, onClose, client, onCreated }: { open: boolean
   const set = <K extends keyof ClientInput>(k: K, val: ClientInput[K]) => setV((x) => ({ ...x, [k]: val }));
   // Omitimos `id` y `createdAt` del objeto al editar.
   const clean = (): ClientInput => {
-    const { name, legalName, cuit, contactName, phone, email, address, city, priceListId, active, notes } = v;
-    return { name, legalName, cuit, contactName, phone, email, address, city, priceListId, active, notes };
+    const { name, legalName, cuit, contactName, phone, email, address, city, priceListId, active, notes, creditLimit } = v;
+    return { name, legalName, cuit, contactName, phone, email, address, city, priceListId, active, notes, creditLimit: creditLimit && creditLimit > 0 ? creditLimit : undefined };
   };
 
   const submit = () => {
@@ -78,7 +78,7 @@ export function ClientForm({ open, onClose, client, onCreated }: { open: boolean
         <Field label="Localidad" required error={err("city")}>
           <Input value={v.city} onChange={(e) => set("city", e.target.value)} invalid={!!err("city")} />
         </Field>
-        <Field label="Lista de precios" required error={err("priceListId")} className="sm:col-span-2">
+        <Field label="Lista de precios" required error={err("priceListId")}>
           <Select value={v.priceListId} onChange={(e) => set("priceListId", e.target.value)}>
             {db.priceLists.map((l) => (
               <option key={l.id} value={l.id}>
@@ -87,6 +87,9 @@ export function ClientForm({ open, onClose, client, onCreated }: { open: boolean
               </option>
             ))}
           </Select>
+        </Field>
+        <Field label="Límite de crédito" hint="Saldo deudor máximo. Vacío = sin límite. Supera el límite: se avisa, no se bloquea." error={err("creditLimit")}>
+          <Input type="number" min={0} step="1000" value={v.creditLimit ?? ""} onChange={(e) => set("creditLimit", e.target.value === "" ? undefined : Number(e.target.value))} placeholder="Sin límite" />
         </Field>
         <Field label="Observaciones internas" className="sm:col-span-2">
           <Textarea value={v.notes ?? ""} onChange={(e) => set("notes", e.target.value)} placeholder="Horarios de entrega, forma de pago, preferencias…" />

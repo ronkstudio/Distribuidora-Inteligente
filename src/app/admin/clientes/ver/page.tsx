@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink, FilePlus2, Mail, MapPin, Pencil, Phone, Repeat
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
+import { ClientAccountCard } from "@/components/ClientAccountCard";
 import { ClientForm } from "@/components/ClientForm";
 import { ProductThumb, StatusBadge } from "@/components/domain";
 import { Modal } from "@/components/ui/Modal";
@@ -75,6 +76,7 @@ function ClientProfile() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
+          <ClientAccountCard clientId={client.id} />
           <Card padded={false}>
             <CardHeader title="Historial de compras" subtitle="Abrí un pedido para ver el detalle o repetirlo con precios vigentes" />
             {stats.orders.length === 0 ? (

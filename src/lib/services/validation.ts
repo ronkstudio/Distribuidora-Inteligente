@@ -6,7 +6,8 @@
 import type { Database, ID, Order } from "../domain/types.ts";
 import { fmtMoney } from "../utils/format.ts";
 import { available } from "./inventory.ts";
-import { priceForClient } from "./pricing.ts";
+import { clientAccount } from "./accounts.ts";
+import { orderTotals, priceForClient } from "./pricing.ts";
 
 export type WarningCode =
   | "cantidad_cero"
@@ -17,13 +18,14 @@ export type WarningCode =
   | "cantidad_inusual"
   | "duplicado"
   | "presentacion_incorrecta"
-  | "precio_distinto";
+  | "precio_distinto"
+  | "limite_credito";
 
 export interface ItemWarning {
   code: WarningCode;
   level: "error" | "warning";
   message: string;
-  /** Índice del ítem dentro de la lista evaluada. */
+  /** Índice del ítem dentro de la lista evaluada (-1 = advertencia del pedido completo). */
   index: number;
 }
 
@@ -116,6 +118,28 @@ export function checkItems(db: Database, clientId: ID | null, items: CheckItem[]
   return out;
 }
 
+/**
+ * Límite de crédito: saldo de la cuenta + pedidos abiertos (aún no entregados) + este pedido.
+ * Es una advertencia: la distribuidora decide si lo entrega igual.
+ */
+export function creditWarning(db: Database, clientId: ID | null, orderTotal: number, excludeOrderId?: ID): ItemWarning | null {
+  if (!clientId) return null;
+  const limit = db.clients.find((c) => c.id === clientId)?.creditLimit;
+  if (!limit || limit <= 0) return null;
+  const { balance } = clientAccount(db, clientId);
+  const open = db.orders
+    .filter((o) => o.clientId === clientId && o.id !== excludeOrderId && o.status !== "entregado" && o.status !== "cancelado")
+    .reduce((s, o) => s + orderTotals(o).total, 0);
+  const projected = balance + open + orderTotal;
+  if (projected <= limit) return null;
+  return {
+    code: "limite_credito",
+    level: "warning",
+    index: -1,
+    message: `Supera el límite de crédito de ${fmtMoney(limit)}: saldo ${fmtMoney(balance)} + otros pedidos abiertos ${fmtMoney(open)} + este pedido ${fmtMoney(orderTotal)}`,
+  };
+}
+
 /** Advertencias de un pedido guardado. En pedidos cerrados no se evalúa stock ni precios. */
 export function orderWarnings(db: Database, order: Order): ItemWarning[] {
   if (order.status === "entregado" || order.status === "cancelado") return [];
@@ -125,6 +149,8 @@ export function orderWarnings(db: Database, order: Order): ItemWarning[] {
     order.items.map((i) => ({ productId: i.productId, presentationId: i.presentationId, quantity: i.quantity })),
     { order },
   );
+  const credit = creditWarning(db, order.clientId, orderTotals(order).total, order.id);
+  if (credit) ws.push(credit);
   // Precio: se compara con el precio de lista registrado al cargar el ítem (los precios de pedido quedan congelados).
   order.items.forEach((i, index) => {
     if (Math.abs(i.unitPrice - i.listPrice) > 0.009) {
@@ -144,4 +170,5 @@ export const WARNING_LABEL: Record<WarningCode, string> = {
   duplicado: "Duplicado",
   presentacion_incorrecta: "Presentación",
   precio_distinto: "Precio distinto",
+  limite_credito: "Límite de crédito",
 };

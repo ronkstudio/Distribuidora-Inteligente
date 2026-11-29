@@ -126,6 +126,7 @@ export function changeStatus(db: Database, orderId: ID, to: OrderStatus, opts: S
   const actor = opts.actor ?? "Administrador";
 
   if (to === "entregado") {
+    order.deliveredAt = at;
     deductOrderStock(db, order, at);
     event(order, "stock", "Stock descontado definitivamente", actor, at);
   } else if (to === "cancelado" || !RESERVABLE.includes(to)) {

@@ -7,6 +7,7 @@
 import type { Database, ID, Order } from "../domain/types.ts";
 import { available } from "./inventory.ts";
 import { presentationPrice, listUnitPrice, orderTotals } from "./pricing.ts";
+import { clientAccount } from "./accounts.ts";
 
 export type Availability = "disponible" | "ultimas" | "sin_stock";
 
@@ -73,6 +74,11 @@ export function portalView(db: Database, clientId: ID) {
     categories: db.categories.filter((c) => products.some((p) => p.categoryId === c.id)),
     products,
     orders,
+    // Solo el saldo y lo impago: sin límites de crédito ni datos internos.
+    account: (() => {
+      const a = clientAccount(db, client.id);
+      return { balance: a.balance, unpaid: a.unpaid.map((u) => ({ orderId: u.order.id, number: u.order.number, due: u.due, days: u.days })) };
+    })(),
   };
 }
 

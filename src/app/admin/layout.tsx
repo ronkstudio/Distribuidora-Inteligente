@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   Tags,
   Users,
+  Wallet,
   Warehouse,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const NAV = [
   { href: "/admin/cargar", label: "Cargar pedido", icon: FilePlus2 },
   { href: "/admin/productos", label: "Productos", icon: Package },
   { href: "/admin/clientes", label: "Clientes", icon: Users },
+  { href: "/admin/cobranzas", label: "Cobranzas", icon: Wallet },
   { href: "/admin/inventario", label: "Inventario", icon: Warehouse, badge: "stock" as const },
   { href: "/admin/listas", label: "Listas de precios", icon: Tags },
   { href: "/admin/historial", label: "Historial", icon: History },

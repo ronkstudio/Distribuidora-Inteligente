@@ -89,6 +89,8 @@ export interface Client {
   priceListId: ID;
   active: boolean;
   notes?: string;
+  /** Límite de crédito (saldo deudor máximo). Sin valor = sin límite. */
+  creditLimit?: number;
 }
 
 export const ORDER_STATUSES = [
@@ -169,6 +171,23 @@ export interface Order {
   /** Lista de precios usada al cotizar (referencia). */
   priceListId: ID;
   history: OrderEvent[];
+  /** Fecha de entrega efectiva (genera la deuda en la cuenta corriente). */
+  deliveredAt?: ISODate;
+}
+
+export const PAYMENT_METHODS = ["efectivo", "transferencia", "cheque", "otro"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Cobro registrado a mano (no hay integración de pagos). Se imputa a la deuda más antigua. */
+export interface Payment {
+  id: ID;
+  at: ISODate;
+  clientId: ID;
+  amount: number;
+  method: PaymentMethod;
+  note?: string;
+  /** Pedido de referencia (opcional, solo informativo). */
+  orderId?: ID;
 }
 
 export type MovementType = "ingreso" | "egreso" | "ajuste" | "reserva" | "liberacion" | "entrega";
@@ -186,7 +205,7 @@ export interface InventoryMovement {
   note?: string;
 }
 
-export type AuditEntity = "pedido" | "producto" | "cliente" | "inventario" | "precio" | "configuracion" | "sistema";
+export type AuditEntity = "pedido" | "producto" | "cliente" | "inventario" | "precio" | "cobranza" | "configuracion" | "sistema";
 
 export interface AuditEntry {
   id: ID;
@@ -234,5 +253,6 @@ export interface Database {
   clients: Client[];
   orders: Order[];
   movements: InventoryMovement[];
+  payments: Payment[];
   audit: AuditEntry[];
 }

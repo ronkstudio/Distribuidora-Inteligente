@@ -6,6 +6,7 @@
 import { STATUS_LABEL } from "../domain/constants.ts";
 import type { Database, ID, Order, OrderStatus, Product } from "../domain/types.ts";
 import { orderCode } from "../utils/format.ts";
+import { clientAccount } from "./accounts.ts";
 import { available, baseUnitsByProduct } from "./inventory.ts";
 import { canTransition, changeStatus, type StatusOptions } from "./orders.ts";
 import { orderTotals } from "./pricing.ts";
@@ -156,6 +157,8 @@ export interface RouteStop {
   city: string;
   packages: number;
   total: number;
+  /** Saldo deudor anterior de la cuenta corriente (para que el chofer lo cobre). */
+  previousBalance: number;
 }
 
 /** Paradas agrupadas por localidad, para el chofer. */
@@ -173,6 +176,7 @@ export function deliveryRoute(db: Database, ids: ID[]) {
         city: c?.city ?? "",
         packages: o.items.reduce((s, i) => s + i.quantity, 0),
         total: orderTotals(o).total,
+        previousBalance: Math.max(0, clientAccount(db, o.clientId).balance),
       };
     });
   const groups = new Map<string, RouteStop[]>();

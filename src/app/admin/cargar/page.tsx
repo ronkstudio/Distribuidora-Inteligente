@@ -13,6 +13,7 @@ import { ORDER_CHANNELS, type Attachment, type OrderChannel } from "@/lib/domain
 import { createOrder, repeatOrderDraft, type DraftItem } from "@/lib/services/orders";
 import { parseOrderText } from "@/lib/services/parser";
 import { priceForClient } from "@/lib/services/pricing";
+import { creditWarning } from "@/lib/services/validation";
 import { useStore } from "@/lib/store/StoreProvider";
 import { fmtMoney, orderCode } from "@/lib/utils/format";
 import { orderHref } from "@/lib/routes";
@@ -54,9 +55,11 @@ function LoadOrder() {
   }, [sp, db]);
 
   const client = db.clients.find((c) => c.id === clientId);
-  const warnings = useDraftWarnings(clientId || null, items);
-  const errors = warnings.filter((w) => w.level === "error");
+  const itemWarnings = useDraftWarnings(clientId || null, items);
   const totals = draftTotals(db, clientId || null, items, discount);
+  const credit = creditWarning(db, clientId || null, totals.total);
+  const warnings = credit ? [...itemWarnings, credit] : itemWarnings;
+  const errors = warnings.filter((w) => w.level === "error");
   const priceList = db.priceLists.find((l) => l.id === client?.priceListId);
   const repeatOrder = repeatOf ? db.orders.find((o) => o.id === repeatOf) : undefined;
 
@@ -319,10 +322,11 @@ function LoadOrder() {
               {warnings
                 .filter((w) => w.level === "warning")
                 .map((w, i) => {
-                  const p = db.products.find((x) => x.id === items[w.index]?.productId);
+                  const p = w.index >= 0 ? db.products.find((x) => x.id === items[w.index]?.productId) : undefined;
                   return (
                     <li key={i}>
-                      <b>{p?.name}</b>: {w.message}
+                      {p && <b>{p.name}: </b>}
+                      {w.message}
                     </li>
                   );
                 })}

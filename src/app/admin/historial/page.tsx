@@ -17,6 +17,7 @@ const ENTITY: Record<AuditEntity, { label: string; tone: Tone }> = {
   cliente: { label: "Cliente", tone: "green" },
   inventario: { label: "Inventario", tone: "orange" },
   precio: { label: "Precios", tone: "slate" },
+  cobranza: { label: "Cobranza", tone: "green" },
   configuracion: { label: "Configuración", tone: "neutral" },
   sistema: { label: "Sistema", tone: "neutral" },
 };
@@ -29,6 +30,7 @@ const VIEWS: { value: string; label: string; test: (e: { entity: AuditEntity; ac
   { value: "pedidos_mod", label: "Modificaciones de pedidos", test: (e) => e.entity === "pedido" && (e.action === "modificacion" || e.action === "baja") },
   { value: "inventario", label: "Movimientos de inventario", test: (e) => e.entity === "inventario" },
   { value: "precios", label: "Cambios de precios", test: (e) => e.entity === "precio" },
+  { value: "cobranza", label: "Cobros", test: (e) => e.entity === "cobranza" },
   { value: "clientes", label: "Altas y bajas de clientes", test: (e) => e.entity === "cliente" },
   { value: "productos", label: "Modificaciones de productos", test: (e) => e.entity === "producto" },
   { value: "config", label: "Configuración y sistema", test: (e) => e.entity === "configuracion" || e.entity === "sistema" },
@@ -60,6 +62,7 @@ export default function HistoryPage() {
   const link = (entity: AuditEntity, refId?: string) => {
     if (!refId) return null;
     if (entity === "pedido" && db.orders.some((o) => o.id === refId)) return orderHref(refId);
+    if (entity === "cobranza" && db.clients.some((c) => c.id === refId)) return clientHref(refId);
     if (entity === "cliente" && db.clients.some((c) => c.id === refId)) return clientHref(refId);
     if (entity === "inventario" && db.orders.some((o) => o.id === refId)) return orderHref(refId);
     return null;
