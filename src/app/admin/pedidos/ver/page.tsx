@@ -29,6 +29,8 @@ import { orderPayment } from "@/lib/services/accounts";
 import { fmtDeliveryDay } from "@/lib/services/delivery";
 import { orderSummaryText } from "@/lib/services/operations";
 import { useToast } from "@/components/ui/Toast";
+import { CopyFallbackModal } from "@/components/CopyFallbackModal";
+import { copyText } from "@/lib/utils/clipboard";
 import { Money, ProductThumb, StatusBadge } from "@/components/domain";
 import { OrderItemsEditor, useDraftWarnings } from "@/components/OrderItemsEditor";
 import { useConfirm } from "@/components/ui/Modal";
@@ -72,6 +74,7 @@ function OrderDetail() {
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const toast = useToast();
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
   const warnings = useMemo(() => (order ? orderWarnings(db, order) : []), [db, order]);
   const frozen = useMemo(() => Object.fromEntries((order?.items ?? []).map((i) => [i.id, i.unitPrice])), [order]);
   const draftWarnings = useDraftWarnings(order?.clientId ?? null, draft, order, frozen);
@@ -253,12 +256,8 @@ function OrderDetail() {
                 icon={<Copy className="h-4 w-4" />}
                 onClick={async () => {
                   const text = orderSummaryText(db, order, { statusLabel: STATUS_LABEL[order.status], deliveryLabel: order.deliveryDate ? fmtDeliveryDay(order.deliveryDate) : undefined });
-                  try {
-                    await navigator.clipboard.writeText(text);
-                    toast.success("Resumen copiado: pegalo en WhatsApp o en un email al cliente");
-                  } catch {
-                    toast.error("No se pudo copiar el resumen");
-                  }
+                  if (await copyText(text)) toast.success("Resumen copiado: pegalo en WhatsApp o en un email al cliente");
+                  else setManualCopy(text);
                 }}
               >
                 Copiar resumen
@@ -469,7 +468,12 @@ function OrderDetail() {
               <CardHeader
                 title="Mensaje original"
                 actions={
-                  <Button size="sm" variant="ghost" icon={<Copy className="h-3.5 w-3.5" />} onClick={() => navigator.clipboard?.writeText(order.sourceText ?? "")}>
+                  <Button size="sm" variant="ghost" icon={<Copy className="h-3.5 w-3.5" />} onClick={async () => {
+                      const t = order.sourceText ?? "";
+                      if (await copyText(t)) toast.success("Mensaje copiado");
+                      else setManualCopy(t);
+                    }}
+                  >
                     Copiar
                   </Button>
                 }
@@ -574,6 +578,7 @@ function OrderDetail() {
           </Card>
         </div>
       </div>
+      {manualCopy !== null && <CopyFallbackModal text={manualCopy} onClose={() => setManualCopy(null)} />}
       {paying && <PaymentModal clientId={order.clientId} orderId={order.id} suggested={orderPayment(db, order)?.due} onClose={() => setPaying(false)} />}
     </>
   );

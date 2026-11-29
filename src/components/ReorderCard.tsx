@@ -8,6 +8,8 @@ import { reorderSignals, type ReorderSignal } from "@/lib/services/stats";
 import { useDb } from "@/lib/store/StoreProvider";
 import { clientHref, portalHref } from "@/lib/routes";
 import { fmtMoney0 } from "@/lib/utils/format";
+import { copyText } from "@/lib/utils/clipboard";
+import { CopyFallbackModal } from "./CopyFallbackModal";
 import { Badge, Card, CardHeader } from "./ui/primitives";
 
 /** Enlace absoluto al portal del cliente (respeta el subdirectorio donde esté publicada la app). */
@@ -26,18 +28,16 @@ export function ReorderCard() {
   const toast = useToast();
   const signals = useMemo(() => reorderSignals(db), [db]);
   const [copied, setCopied] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
 
   const copy = async (s: ReorderSignal) => {
     const first = s.contactName.split(" ")[0];
     const text = `Hola ${first}, ¿cómo estás? Te escribimos de ${db.settings.businessName}. Hace ${s.daysSince} días que no recibimos tu pedido. ¿Te preparamos lo de siempre? Podés pedir directo desde acá: ${portalUrl(s.clientId)}`;
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopied(s.clientId);
       toast.success("Mensaje copiado: pegalo en WhatsApp o en un email");
       setTimeout(() => setCopied(null), 2500);
-    } catch {
-      toast.error("No se pudo copiar el mensaje");
-    }
+    } else setManualCopy(text);
   };
 
   return (
@@ -75,6 +75,7 @@ export function ReorderCard() {
           ))}
         </ul>
       )}
+      {manualCopy !== null && <CopyFallbackModal text={manualCopy} onClose={() => setManualCopy(null)} />}
     </Card>
   );
 }
