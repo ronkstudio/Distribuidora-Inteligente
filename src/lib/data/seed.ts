@@ -5,7 +5,7 @@
  * gráfico de 7 días siempre tengan actividad. Los pedidos se crean con los
  * mismos servicios que usa la app, así reservas y descuentos de stock son coherentes.
  */
-import { SCHEMA_VERSION } from "../domain/constants.ts";
+import { DEMO_DATA_VERSION, SCHEMA_VERSION } from "../domain/constants.ts";
 import type { Client, Database, DeliveryZone, OrderChannel, OrderStatus, PriceList, Product } from "../domain/types.ts";
 import { registerPayment } from "../services/accounts.ts";
 import { nextDelivery } from "../services/delivery.ts";
@@ -176,6 +176,7 @@ export function createSeedDatabase(now = new Date()): Database {
   const db: Database = {
     schemaVersion: SCHEMA_VERSION,
     settings: {
+      dataVersion: DEMO_DATA_VERSION,
       businessName: "Distribuidora Central",
       address: "Av. Juan B. Justo 4500, Morón, Buenos Aires",
       phone: "11 4000-1234",

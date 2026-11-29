@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { DemoUpdateBanner } from "@/components/DemoUpdateBanner";
 import { Logo } from "@/components/Logo";
 import { cx } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
@@ -157,7 +158,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       <main className="lg:pl-64">
-        <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+        <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <DemoUpdateBanner />
+          {children}
+        </div>
       </main>
     </div>
   );

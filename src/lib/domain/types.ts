@@ -229,6 +229,8 @@ export interface DeliveryZone {
 }
 
 export interface Settings {
+  /** Versión de los datos de ejemplo con la que se crearon estos datos (ver DEMO_DATA_VERSION). */
+  dataVersion?: number;
   businessName: string;
   logo?: string;
   address: string;

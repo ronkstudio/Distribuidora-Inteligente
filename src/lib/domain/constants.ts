@@ -81,4 +81,6 @@ export const LOCKED_STATUSES: OrderStatus[] = ["entregado", "cancelado"];
 export const OPEN_STATUSES: OrderStatus[] = ["recibido", "pendiente_revision", "confirmado", "en_preparacion", "listo"];
 
 export const SCHEMA_VERSION = 1;
+/** Versión de los datos de ejemplo: si los guardados son anteriores, se ofrece cargar los nuevos. */
+export const DEMO_DATA_VERSION = 2;
 export const STORAGE_KEY = "dc-mvp-db";
