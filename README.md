@@ -10,6 +10,10 @@ Plataforma web para distribuidoras y mayoristas: convierte pedidos desordenados 
 
 Se publica sola en GitHub Pages con cada push a `main` (workflow `.github/workflows/pages.yml`). Cada navegador tiene sus propios datos de demostración: lo que cargás en tu celular no aparece en otra computadora.
 
+## Modelo de negocio
+
+Propuesta de público, planes, precios de referencia, costos y métricas en [docs/MODELO_DE_NEGOCIO.md](docs/MODELO_DE_NEGOCIO.md).
+
 ## Cómo ejecutarlo
 
 Requisito: **Node.js 22 o superior** (la versión LTS actual). Descargalo de <https://nodejs.org> e instalalo. El script `test:domain` ejecuta TypeScript directamente con Node, por eso necesita una versión reciente.

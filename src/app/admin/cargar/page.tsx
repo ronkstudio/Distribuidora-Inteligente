@@ -26,11 +26,12 @@ function LoadOrder() {
   const router = useRouter();
   const sp = useSearchParams();
   const confirm = useConfirm();
-  const [mode, setMode] = useState<Mode>("manual");
+  const initialMode = (["manual", "texto", "archivo"] as const).find((m) => m === sp.get("modo")) ?? "manual";
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [clientId, setClientId] = useState<string>(sp.get("cliente") ?? "");
-  const [channel, setChannel] = useState<OrderChannel>("telefono");
+  const [channel, setChannel] = useState<OrderChannel>(initialMode === "texto" ? "whatsapp" : initialMode === "archivo" ? "foto" : "telefono");
   const [items, setItems] = useState<DraftItem[]>([]);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(sp.get("ejemplo") === "1" ? EXAMPLE : "");
   const [parsedFrom, setParsedFrom] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [notes, setNotes] = useState("");
