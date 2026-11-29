@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { DeliveryZonesCard } from "@/components/DeliveryZonesCard";
 import { Logo } from "@/components/Logo";
@@ -9,13 +9,35 @@ import { Button, Card, CardHeader, DemoNotice, Field, Input, PageHeader, Select,
 import type { Settings } from "@/lib/domain/types";
 import { logAudit } from "@/lib/services/audit";
 import { addCategory, deleteCategory, renameCategory } from "@/lib/services/catalog";
+import { parseBackup } from "@/lib/data/repository";
 import { useStore } from "@/lib/store/StoreProvider";
 import { resizeImage } from "@/lib/utils/files";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SettingsPage() {
-  const { db, mutate, reset, repo } = useStore();
+  const { db, mutate, reset, restore, repo } = useStore();
+  const backupRef = useRef<HTMLInputElement>(null);
+
+  const importBackup = async (file: File) => {
+    let next;
+    try {
+      next = parseBackup(await file.text());
+    } catch (e) {
+      await confirm({ title: "No se pudo leer el respaldo", message: e instanceof Error ? e.message : String(e), confirmLabel: "Entendido" });
+      return;
+    }
+    const ok = await confirm({
+      title: "Restaurar respaldo",
+      message: `Se reemplazarán todos los datos de este navegador por los del archivo "${file.name}": ${next.orders.length} pedidos, ${next.products.length} productos y ${next.clients.length} clientes. Exportá antes los datos actuales si los querés conservar.`,
+      confirmLabel: "Reemplazar datos",
+      danger: true,
+    });
+    if (ok) {
+      restore(next);
+      location.reload();
+    }
+  };
   const confirm = useConfirm();
   const [biz, setBiz] = useState(() => ({
     businessName: db.settings.businessName,
@@ -275,8 +297,22 @@ export default function SettingsPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button icon={<Download className="h-4 w-4" />} onClick={exportJson}>
-                Exportar datos (JSON)
+                Exportar respaldo (JSON)
               </Button>
+              <Button icon={<Upload className="h-4 w-4" />} onClick={() => backupRef.current?.click()}>
+                Restaurar desde respaldo
+              </Button>
+              <input
+                ref={backupRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) importBackup(f);
+                  e.target.value = "";
+                }}
+              />
               <Button
                 variant="danger"
                 icon={<RotateCcw className="h-4 w-4" />}

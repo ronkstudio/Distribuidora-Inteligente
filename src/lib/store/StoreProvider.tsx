@@ -14,6 +14,8 @@ interface StoreCtx {
    */
   mutate: <T>(fn: (draft: Database) => T, successMessage?: string) => MutateResult<T> | undefined;
   reset: () => void;
+  /** Reemplaza todos los datos por un respaldo ya validado (ver parseBackup). */
+  restore: (db: Database) => void;
   repo: DataRepository;
 }
 
@@ -70,7 +72,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast.success("Datos de demostración restaurados");
   }, [toast]);
 
-  const value = useMemo(() => (db && repoRef.current ? { db, mutate, reset, repo: repoRef.current } : null), [db, mutate, reset]);
+  const restore = useCallback(
+    (next: Database) => {
+      const repo = repoRef.current;
+      if (!repo) return;
+      try {
+        repo.save(next);
+        dbRef.current = next;
+        setDb(next);
+        toast.success("Respaldo restaurado");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "No se pudo restaurar el respaldo");
+      }
+    },
+    [toast],
+  );
+
+  const value = useMemo(() => (db && repoRef.current ? { db, mutate, reset, restore, repo: repoRef.current } : null), [db, mutate, reset, restore]);
 
   if (!value) {
     return (

@@ -5,11 +5,34 @@
  */
 import { STATUS_LABEL } from "../domain/constants.ts";
 import type { Database, ID, Order, OrderStatus, Product } from "../domain/types.ts";
-import { orderCode } from "../utils/format.ts";
+import { fmtMoney, orderCode, round2 } from "../utils/format.ts";
 import { clientAccount } from "./accounts.ts";
 import { available, baseUnitsByProduct } from "./inventory.ts";
 import { canTransition, changeStatus, type StatusOptions } from "./orders.ts";
 import { orderTotals } from "./pricing.ts";
+
+/* ---------- Resumen para el cliente ---------- */
+
+/**
+ * Texto del pedido para confirmarlo al cliente por WhatsApp o email.
+ * Se copia y se envía a mano: la app no manda mensajes.
+ */
+export function orderSummaryText(db: Database, order: Order, opts: { statusLabel: string; deliveryLabel?: string }) {
+  const c = db.clients.find((x) => x.id === order.clientId);
+  const t = orderTotals(order);
+  const lines = [
+    `*Pedido ${orderCode(order.number)}* · ${c?.name ?? ""}`,
+    `Estado: ${opts.statusLabel}`,
+    "",
+    ...order.items.map((i) => `• ${i.quantity} × ${i.productName} (${i.presentationName}): ${fmtMoney(round2(i.quantity * i.unitPrice))}`),
+    "",
+    ...(t.discount > 0 ? [`Subtotal: ${fmtMoney(t.subtotal)}`, `Descuento ${order.discountPct} %: -${fmtMoney(t.discount)}`] : []),
+    `*Total: ${fmtMoney(t.total)}*`,
+  ];
+  if (opts.deliveryLabel) lines.push(`Entrega: ${opts.deliveryLabel}${order.deliveryAddress ? `, en ${order.deliveryAddress}` : ""}`);
+  lines.push("", `${db.settings.businessName} · ${db.settings.phone}`);
+  return lines.join("\n");
+}
 
 /* ---------- Cambio de estado en lote ---------- */
 

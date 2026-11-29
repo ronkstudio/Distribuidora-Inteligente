@@ -26,6 +26,9 @@ import { AttachmentList, FileDrop } from "@/components/Attachments";
 import { OrderPaymentCard } from "@/components/OrderPaymentCard";
 import { PaymentModal } from "@/components/PaymentModal";
 import { orderPayment } from "@/lib/services/accounts";
+import { fmtDeliveryDay } from "@/lib/services/delivery";
+import { orderSummaryText } from "@/lib/services/operations";
+import { useToast } from "@/components/ui/Toast";
 import { Money, ProductThumb, StatusBadge } from "@/components/domain";
 import { OrderItemsEditor, useDraftWarnings } from "@/components/OrderItemsEditor";
 import { useConfirm } from "@/components/ui/Modal";
@@ -68,6 +71,7 @@ function OrderDetail() {
   const [note, setNote] = useState("");
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const toast = useToast();
   const warnings = useMemo(() => (order ? orderWarnings(db, order) : []), [db, order]);
   const frozen = useMemo(() => Object.fromEntries((order?.items ?? []).map((i) => [i.id, i.unitPrice])), [order]);
   const draftWarnings = useDraftWarnings(order?.clientId ?? null, draft, order, frozen);
@@ -228,6 +232,23 @@ function OrderDetail() {
             {order.status !== "cancelado" && (
               <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => router.push(`/imprimir/?tipo=remito&ids=${order.id}`)}>
                 Remito
+              </Button>
+            )}
+            {order.status !== "cancelado" && (
+              <Button
+                variant="ghost"
+                icon={<Copy className="h-4 w-4" />}
+                onClick={async () => {
+                  const text = orderSummaryText(db, order, { statusLabel: STATUS_LABEL[order.status], deliveryLabel: order.deliveryDate ? fmtDeliveryDay(order.deliveryDate) : undefined });
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    toast.success("Resumen copiado: pegalo en WhatsApp o en un email al cliente");
+                  } catch {
+                    toast.error("No se pudo copiar el resumen");
+                  }
+                }}
+              >
+                Copiar resumen
               </Button>
             )}
             <Button variant="ghost" icon={<Repeat className="h-4 w-4" />} onClick={() => router.push(`/admin/cargar/?repetir=${order.id}`)}>

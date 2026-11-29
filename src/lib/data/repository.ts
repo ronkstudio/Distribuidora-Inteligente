@@ -90,3 +90,24 @@ export class LocalStorageRepository implements DataRepository {
     return raw ? raw.length * 2 : 0;
   }
 }
+
+/**
+ * Valida un respaldo exportado (JSON) antes de reemplazar los datos.
+ * Rechaza archivos que no son de esta app o de una versión incompatible.
+ */
+export function parseBackup(text: string): Database {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error("El archivo no es un respaldo válido (JSON ilegible)");
+  }
+  const db = raw as Partial<Database>;
+  if (!db || typeof db !== "object" || db.schemaVersion === undefined) throw new Error("El archivo no es un respaldo de esta aplicación");
+  if (db.schemaVersion !== SCHEMA_VERSION) throw new Error(`Versión de respaldo no compatible (${db.schemaVersion})`);
+  for (const k of ["products", "clients", "orders", "categories", "priceLists", "movements", "audit", "priceChanges"] as const) {
+    if (!Array.isArray(db[k])) throw new Error(`Al respaldo le falta la sección "${k}"`);
+  }
+  if (!db.settings || typeof db.settings !== "object") throw new Error("Al respaldo le falta la configuración");
+  return normalize(db as Database);
+}

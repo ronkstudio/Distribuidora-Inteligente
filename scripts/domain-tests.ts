@@ -9,14 +9,14 @@ import { parseOrderText } from "../src/lib/services/parser.ts";
 import { applyBulkPrices, orderTotals, priceForClient, roundPrice, setListPrice } from "../src/lib/services/pricing.ts";
 import { checkItems, orderWarnings } from "../src/lib/services/validation.ts";
 import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
-import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
+import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, orderSummaryText, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
 import { isDeliveryOverdue, nextDelivery, saveZone } from "../src/lib/services/delivery.ts";
 import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
-import { normalize } from "../src/lib/data/repository.ts";
-import { round2 } from "../src/lib/utils/format.ts";
+import { normalize, parseBackup } from "../src/lib/data/repository.ts";
+import { orderCode, round2 } from "../src/lib/utils/format.ts";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -279,6 +279,18 @@ console.log("Zonas y días de reparto");
     threw = true;
   }
   ok(threw, "una localidad no puede estar en dos zonas");
+}
+console.log("Respaldo y resumen");
+{
+  const d9 = createSeedDatabase();
+  ok(parseBackup(JSON.stringify(d9)).orders.length === d9.orders.length, "un respaldo exportado se puede restaurar");
+  let bad = 0;
+  for (const t of ["no es json", "{\"a\":1}", JSON.stringify({ ...d9, schemaVersion: 99 }), JSON.stringify({ ...d9, orders: null })]) {
+    try { parseBackup(t); } catch { bad++; }
+  }
+  ok(bad === 4, "rechaza archivos ajenos, corruptos o de otra versión");
+  const txt = orderSummaryText(d9, d9.orders[0], { statusLabel: "Recibido" });
+  ok(txt.includes(orderCode(d9.orders[0].number)) && txt.includes("Total") && d9.orders[0].items.every((i) => txt.includes(i.productName)), "resumen del pedido con código, ítems y total");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
 
