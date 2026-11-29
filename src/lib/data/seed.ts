@@ -8,6 +8,8 @@
 import { SCHEMA_VERSION } from "../domain/constants.ts";
 import type { Client, Database, DeliveryZone, OrderChannel, OrderStatus, PriceList, Product } from "../domain/types.ts";
 import { registerPayment } from "../services/accounts.ts";
+import { nextDelivery } from "../services/delivery.ts";
+import { dayKey } from "../utils/format.ts";
 import { logAudit } from "../services/audit.ts";
 import { applyMovement } from "../services/inventory.ts";
 import { changeStatus, createOrder } from "../services/orders.ts";
@@ -265,6 +267,14 @@ export function createSeedDatabase(now = new Date()): Database {
       changeStatus(db, order.id, st, { at: at() });
     }
   }
+  // Pedidos abiertos de ejemplo: si su fecha de entrega quedó en el pasado, pasan al próximo
+  // reparto (así la demo no abre con entregas vencidas según el día de la semana).
+  const todayKey = dayKey(now);
+  for (const o of db.orders) {
+    if (o.status === "entregado" || o.status === "cancelado" || !o.deliveryDate || o.deliveryDate >= todayKey) continue;
+    o.deliveryDate = nextDelivery(db, o.clientId, now)?.date ?? o.deliveryDate;
+  }
+
   // Cobranza: la mayoría de las entregas cobradas; algunas parciales o pendientes para mostrar saldos.
   const methods = ["efectivo", "transferencia", "transferencia", "cheque"] as const;
   db.orders

@@ -28,6 +28,8 @@ const FEATURES = [
 
 export default function Home() {
   const db = useDb();
+  // El recorrido usa clientes y pedidos de ejemplo: si se empezó de cero, no aplica.
+  const hasDemoData = db.clients.some((c) => c.id === "cli_kiosco24");
   const TOUR = [
     { title: "Cargá un pedido de WhatsApp", text: "Con el mensaje de ejemplo: mirá qué reconoce y qué deja para revisar.", href: "/admin/cargar/?modo=texto&ejemplo=1" },
     { title: "Revisá las alertas", text: "Un pedido supera el límite de crédito del cliente y otro trae una cantidad inusual.", href: "/admin/pedidos/?estado=pendientes" },
@@ -102,7 +104,16 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-5 py-12">
         <h2 className="text-xl font-semibold tracking-tight text-ink">Probalo en 3 minutos</h2>
         <p className="mt-1 text-sm text-ink-3">Seis pasos con datos de ejemplo. Podés tocar todo: después restaurás los datos desde Configuración.</p>
-        <ol className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {!hasDemoData && (
+          <p className="mt-5 rounded-xl border border-line bg-surface px-4 py-4 text-sm text-ink-2">
+            Estás usando tus propios datos, así que el recorrido (que usa los datos de ejemplo) está oculto. Para verlo, restaurá los datos de demostración en{" "}
+            <Link href="/admin/configuracion" className="font-medium text-accent hover:underline">
+              Configuración
+            </Link>
+            .
+          </p>
+        )}
+        <ol className={`mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3${hasDemoData ? "" : " hidden"}`}>
           {TOUR.map((t, i) => (
             <li key={t.title}>
               <Link href={t.href} className="group flex h-full gap-3 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-accent-line hover:bg-accent-soft/30">

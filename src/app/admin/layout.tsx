@@ -115,9 +115,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const known = useRef<Set<string> | null>(null);
   useEffect(() => {
     const ids = new Set(db.orders.map((o) => o.id));
-    if (known.current) {
-      for (const o of db.orders) {
-        if (!known.current.has(o.id) && o.channel === "portal") {
+    const prev = known.current;
+    const fresh = prev ? db.orders.filter((o) => !prev.has(o.id)) : [];
+    // Muchos pedidos "nuevos" de golpe = se restauraron o reemplazaron los datos: no se avisa.
+    if (prev && fresh.length <= 3) {
+      for (const o of fresh) {
+        if (o.channel === "portal") {
           const name = db.clients.find((c) => c.id === o.clientId)?.name ?? "un comercio";
           toast.info(`Nuevo pedido de ${name} por el portal (${orderCode(o.number)})`);
         }
