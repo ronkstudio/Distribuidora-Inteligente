@@ -77,7 +77,7 @@ export function ContactButton({ subject, variant = "header" }: { subject?: strin
           <MessageCircle className="h-4 w-4" /> ¿Algún problema? Escribinos
         </button>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title={`Contactar a ${b.name}`} description={subject ? `Sobre: ${subject.replace(/\.$/, "")}` : "Por un pedido, un faltante, un pago o lo que necesites."} size="sm">
+      <Modal open={open} onClose={() => setOpen(false)} title={`Contactar a ${b.name}`} description={subject ? subject.replace(/\.$/, "") : "Por un pedido, un faltante, un pago o lo que necesites."} size="sm">
         <Options subject={subject} />
       </Modal>
     </>
