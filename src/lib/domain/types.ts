@@ -243,6 +243,8 @@ export interface Settings {
   email: string;
   contactName: string;
   whatsapp: string;
+  /** Horario de atención, texto libre (se muestra en el portal). */
+  hours?: string;
   currency: "ARS";
   units: string[];
   display: {

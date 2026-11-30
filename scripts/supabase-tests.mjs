@@ -172,6 +172,7 @@ ok(tienda.products.find((p) => p.id === "p1").price == 900, "portal_tienda: prec
 ok(tienda.products.find((p) => p.id === "p2").availability === "sin_stock", "portal_tienda: disponibilidad sin cantidades");
 ok(tienda.orders.length === 0 && tienda.client.name === "Almacén uno", "portal_tienda: solo los pedidos de ese comercio");
 ok(tienda.settings.businessName === "Distribuidora Uno", "portal_tienda: datos de la distribuidora");
+ok("address" in tienda.settings && "contactName" in tienda.settings && "hours" in tienda.settings, "portal_tienda: dirección, responsable y horario para la ficha de contacto");
 
 const o3 = (await as(E, () => db.query(
   `select * from public.portal_crear_pedido($1, 'k2', '[{"product_id":"p1","presentation_id":"u","quantity":4}]', 'Tocar timbre', 'Av. Siempreviva 742', current_date + 2)`, [co1]))).rows[0];

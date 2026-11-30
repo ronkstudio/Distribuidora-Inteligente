@@ -71,7 +71,7 @@ export function portalView(db: Database, clientId: ID) {
     }));
   return {
     client: { id: client.id, name: client.name, contactName: client.contactName, address: `${client.address}, ${client.city}` },
-    business: { name: db.settings.businessName, logo: db.settings.logo, phone: db.settings.phone, whatsapp: db.settings.whatsapp, email: db.settings.email },
+    business: { name: db.settings.businessName, logo: db.settings.logo, phone: db.settings.phone, whatsapp: db.settings.whatsapp, email: db.settings.email, address: db.settings.address, contactName: db.settings.contactName, hours: db.settings.hours ?? "" },
     categories: db.categories.filter((c) => products.some((p) => p.categoryId === c.id)),
     products,
     orders,

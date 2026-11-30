@@ -68,7 +68,7 @@ export function DemoPortalBackend({ children }: { children: React.ReactNode }) {
 /* ------------------------------- Nube ------------------------------- */
 
 interface Tienda {
-  settings: { businessName: string; logo?: string; phone: string; whatsapp: string; email: string; delivery: Database["settings"]["delivery"]; portalInitialStatus: "recibido" | "pendiente_revision" };
+  settings: { businessName: string; logo?: string; phone: string; whatsapp: string; email: string; address?: string; contactName?: string; hours?: string; delivery: Database["settings"]["delivery"]; portalInitialStatus: "recibido" | "pendiente_revision" };
   client: { id: string; name: string; contactName: string; phone: string; address: string; city: string; createdAt: string };
   categories: { id: string; name: string }[];
   products: (Pick<Product, "id" | "sku" | "name" | "brand" | "categoryId" | "description" | "size" | "baseUnit" | "presentations" | "keywords" | "price"> & { image: string | null; availability: Availability })[];
@@ -84,7 +84,8 @@ const iso = (v: string) => new Date(v).toISOString();
  * El stock es ficticio: el servidor solo informa si hay, si quedan pocas o si no hay.
  */
 function portalDatabase(t: Tienda): Database {
-  const db = createEmptyDatabase({ businessName: t.settings.businessName, address: "", phone: t.settings.phone, email: t.settings.email, contactName: "", whatsapp: t.settings.whatsapp, logo: t.settings.logo ?? undefined });
+  const db = createEmptyDatabase({ businessName: t.settings.businessName, address: t.settings.address ?? "", phone: t.settings.phone, email: t.settings.email, contactName: t.settings.contactName ?? "", whatsapp: t.settings.whatsapp, logo: t.settings.logo ?? undefined });
+  db.settings.hours = t.settings.hours ?? "";
   db.settings.delivery = t.settings.delivery;
   db.settings.orders.portalInitialStatus = t.settings.portalInitialStatus;
   db.priceLists = [];

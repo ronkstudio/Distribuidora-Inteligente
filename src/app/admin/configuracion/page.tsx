@@ -48,6 +48,7 @@ export default function SettingsPage() {
     email: db.settings.email,
     contactName: db.settings.contactName,
     whatsapp: db.settings.whatsapp,
+    hours: db.settings.hours ?? "",
   }));
   const [touched, setTouched] = useState(false);
   const [newCat, setNewCat] = useState("");
@@ -59,7 +60,7 @@ export default function SettingsPage() {
   if (!biz.businessName.trim()) bizErr.businessName = "Ingresá el nombre comercial";
   if (biz.email && !EMAIL_RE.test(biz.email)) bizErr.email = "Email inválido";
   if (!biz.phone.trim()) bizErr.phone = "Ingresá un teléfono";
-  const dirty = (Object.keys(biz) as (keyof typeof biz)[]).some((k) => biz[k] !== db.settings[k]);
+  const dirty = (Object.keys(biz) as (keyof typeof biz)[]).some((k) => biz[k] !== (db.settings[k] ?? ""));
 
   const saveBiz = () => {
     setTouched(true);
@@ -131,7 +132,7 @@ export default function SettingsPage() {
               <Field label="Nombre comercial" required error={touched ? bizErr.businessName : undefined} className="sm:col-span-2">
                 <Input value={biz.businessName} onChange={(e) => setBiz({ ...biz, businessName: e.target.value })} />
               </Field>
-              <Field label="Dirección" className="sm:col-span-2">
+              <Field label="Dirección" hint="Se muestra a los comercios en Contacto, con enlace al mapa." className="sm:col-span-2">
                 <Input value={biz.address} onChange={(e) => setBiz({ ...biz, address: e.target.value })} />
               </Field>
               <Field label="Teléfono" required error={touched ? bizErr.phone : undefined}>
@@ -145,6 +146,9 @@ export default function SettingsPage() {
               </Field>
               <Field label="Responsable / administrador">
                 <Input value={biz.contactName} onChange={(e) => setBiz({ ...biz, contactName: e.target.value })} />
+              </Field>
+              <Field label="Horario de atención" hint="Lo ven los comercios en Contacto." className="sm:col-span-2">
+                <Input value={biz.hours} placeholder="Ej.: lunes a viernes de 8 a 17, sábados de 8 a 12" onChange={(e) => setBiz({ ...biz, hours: e.target.value })} />
               </Field>
               <Field label="Moneda" hint="Pesos argentinos. Multimoneda no incluida en esta versión.">
                 <Select value="ARS" disabled>
@@ -361,7 +365,7 @@ export default function SettingsPage() {
                   });
                   if (ok) {
                     reset();
-                    setBiz({ businessName: "Distribuidora Central", address: "", phone: "", email: "", contactName: "", whatsapp: "" });
+                    setBiz({ businessName: "Distribuidora Central", address: "", phone: "", email: "", contactName: "", whatsapp: "", hours: "" });
                     location.reload();
                   }
                 }}
