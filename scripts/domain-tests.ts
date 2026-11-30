@@ -12,7 +12,7 @@ import { dashboardStats, reorderSignals } from "../src/lib/services/stats.ts";
 import { bulkChangeStatus, bulkShortages, deliveryRoute, excludedOrders, isPreparable, orderSummaryText, pickingList, restockSuggestions } from "../src/lib/services/operations.ts";
 import { toCSV } from "../src/lib/utils/csv.ts";
 import { CLIENT_CSV_COLUMNS, applyClientImport, clientsCsvRows, planClientImport } from "../src/lib/services/clientImporter.ts";
-import { isDeliveryOverdue, nextDelivery, saveZone } from "../src/lib/services/delivery.ts";
+import { assignCityToZone, clientCities, isDeliveryOverdue, nextDelivery, saveZone, zoneForCity } from "../src/lib/services/delivery.ts";
 import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
@@ -361,6 +361,22 @@ console.log("\nHorario de atención por día");
   ok(scheduleErrors([{ open: true, ranges: [{ from: "08:00", to: "13:00" }, { from: "12:00", to: "18:00" }] }, ...defaultSchedule().slice(1)])[0] !== "", "tramos superpuestos es error");
   ok(scheduleSummary(Array.from({ length: 7 }, () => ({ open: false, ranges: [] }))) === "", "todo cerrado no muestra horario");
   ok(normalizeSchedule("lunes a viernes") === null && normalizeSchedule(defaultSchedule())?.length === 7, "lo guardado se valida al leer");
+}
+
+console.log("\nZonas: localidades de los clientes y asignación rápida");
+{
+  const d = createSeedDatabase();
+  const cs = clientCities(d);
+  ok(cs.length > 0 && cs.every((c) => c.clients >= 1) && cs[0].clients >= cs[cs.length - 1].clients, "lista las localidades de los clientes, con más clientes primero");
+  const z0 = d.settings.delivery.zones[0];
+  const z1 = d.settings.delivery.zones[1];
+  const city = z0.cities[0];
+  assignCityToZone(d, city, z1.id);
+  ok(zoneForCity(d, city)?.id === z1.id && !z0.cities.includes(city), "pasar una localidad a otra zona la saca de la anterior");
+  d.clients[0].city = "Villa Nueva Inventada";
+  ok(clientCities(d).some((c) => c.city === "Villa Nueva Inventada" && !c.zone), "una localidad nueva aparece sin zona");
+  assignCityToZone(d, "villa nueva inventada", z0.id);
+  ok(zoneForCity(d, "Villa Nueva Inventada")?.id === z0.id, "y se asigna con un toque (sin importar mayúsculas)");
 }
 
 console.log(failed ? `\n${failed} FALLAS` : "\nTodo OK");

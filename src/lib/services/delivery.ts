@@ -85,6 +85,31 @@ export function citiesWithoutZone(db: Database) {
   return all.filter((c) => !zoneForCity(db, c)).sort();
 }
 
+/** Localidades de los clientes activos, con cuántos clientes hay en cada una y su zona. */
+export function clientCities(db: Database) {
+  const map = new Map<string, { city: string; clients: number }>();
+  for (const c of db.clients) {
+    const city = c.city.trim();
+    if (!c.active || !city) continue;
+    const k = norm(city);
+    const cur = map.get(k);
+    if (cur) cur.clients++;
+    else map.set(k, { city, clients: 1 });
+  }
+  return [...map.values()].map((x) => ({ ...x, zone: zoneForCity(db, x.city) })).sort((a, b) => b.clients - a.clients || a.city.localeCompare(b.city, "es"));
+}
+
+/** Pasa una localidad a una zona (la saca de la que tuviera). Sin zona: zoneId vacío. */
+export function assignCityToZone(db: Database, city: string, zoneId: ID | "") {
+  const c = norm(city);
+  for (const z of db.settings.delivery.zones) z.cities = z.cities.filter((x) => norm(x) !== c);
+  if (!zoneId) return;
+  const zone = db.settings.delivery.zones.find((z) => z.id === zoneId);
+  if (!zone) throw new Error("Zona inexistente");
+  zone.cities.push(city.trim());
+  logAudit(db, "configuracion", "modificacion", `${city.trim()} pasa a la zona de reparto ${zone.name}`);
+}
+
 export const DEFAULT_DELIVERY = { zones: [] as DeliveryZone[], cutoffHour: 18 };
 
 /** "jueves 5/12 a las 18 h" a partir del límite ISO. */

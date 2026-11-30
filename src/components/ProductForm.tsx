@@ -14,7 +14,7 @@ import { ProductThumb } from "./domain";
 import { Modal } from "./ui/Modal";
 import { Button, Field, Input, Select, Textarea, Toggle } from "./ui/primitives";
 
-function emptyInput(categoryId: string): ProductInput {
+function emptyInput(categoryId: string, unit = "unidad"): ProductInput {
   return {
     sku: "",
     name: "",
@@ -22,7 +22,7 @@ function emptyInput(categoryId: string): ProductInput {
     categoryId,
     description: "",
     size: "",
-    baseUnit: "unidad",
+    baseUnit: unit,
     presentations: [newPresentation("Unidad", 1)],
     price: 0,
     cost: 0,
@@ -54,7 +54,7 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
           image: product.image,
           keywords: product.keywords,
         }
-      : emptyInput(db.categories[0]?.id ?? ""),
+      : emptyInput(db.categories[0]?.id ?? "", db.settings.units[0] ?? "unidad"),
   );
   const [kw, setKw] = useState((product?.keywords ?? []).join(", "));
   // Sin categorías (base nueva): se pide crear una en el mismo formulario.

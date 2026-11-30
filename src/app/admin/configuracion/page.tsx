@@ -4,6 +4,7 @@ import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw
 import { useRef, useState } from "react";
 import { DeliveryZonesCard } from "@/components/DeliveryZonesCard";
 import { TeamCard } from "@/components/TeamCard";
+import { useToast } from "@/components/ui/Toast";
 import { ScheduleEditor } from "@/components/ScheduleEditor";
 import { defaultSchedule, normalizeSchedule, scheduleErrors, scheduleSummary, type WeekSchedule } from "@/lib/services/schedule";
 import { StartFromScratchButton } from "@/components/OnboardingCard";
@@ -44,6 +45,7 @@ export default function SettingsPage() {
     }
   };
   const confirm = useConfirm();
+  const toast = useToast();
   const [biz, setBiz] = useState(() => ({
     businessName: db.settings.businessName,
     address: db.settings.address,
@@ -272,15 +274,18 @@ export default function SettingsPage() {
           <CardHeader title="Unidades de medida" subtitle="Unidades base disponibles para los productos" />
           <div className="flex flex-wrap gap-2 p-5">
             {db.settings.units.map((u) => {
-              const used = db.products.some((p) => p.baseUnit === u);
+              const used = db.products.filter((p) => p.baseUnit === u).length;
               return (
                 <span key={u} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 py-0.5 pr-1 pl-3 text-[13px]">
                   {u}
                   <button
-                    disabled={used}
-                    title={used ? "En uso por productos" : "Quitar"}
-                    onClick={() => mutate((d) => void (d.settings.units = d.settings.units.filter((x) => x !== u)), "Unidad quitada")}
-                    className="rounded-full p-0.5 text-ink-4 hover:text-bad disabled:opacity-30"
+                    title={used ? `La usan ${used} productos: la conservan, pero no aparece para productos nuevos` : "Quitar"}
+                    onClick={async () => {
+                      if (db.settings.units.length === 1) return toast.error("Tiene que quedar al menos una unidad");
+                      if (used && !(await confirm({ title: `¿Quitar "${u}"?`, message: `La usan ${used} productos: la conservan, pero ya no aparece para cargar productos nuevos.`, confirmLabel: "Quitar" }))) return;
+                      mutate((d) => void (d.settings.units = d.settings.units.filter((x) => x !== u)), "Unidad quitada");
+                    }}
+                    className="rounded-full p-0.5 text-ink-4 hover:text-bad"
                     aria-label={`Quitar ${u}`}
                   >
                     <X className="h-3 w-3" />
