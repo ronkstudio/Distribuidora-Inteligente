@@ -240,17 +240,19 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
           if (res.others_changed) versionRef.current = -1;
         } catch (e) {
           generation.current++;
+          try {
+            await reload();
+          } catch {
+            /* sin conexión: queda la versión en pantalla */
+          }
+          // Lo que se cambió mientras se recargaba se armó sobre la pantalla vieja: se descarta.
+          generation.current++;
           const conflict = (e as { code?: string })?.code === "DI409";
           toast.error(
             conflict
               ? "Otra persona cambió estos datos mientras los editabas. Se cargó la versión actual: revisá y volvé a hacer el cambio."
               : `No se pudo guardar el último cambio: ${cloudError(e)}. Se recargaron los datos guardados.`,
           );
-          try {
-            await reload();
-          } catch {
-            /* sin conexión: queda la versión en pantalla */
-          }
         } finally {
           pendingRef.current--;
           setPending(pendingRef.current);
@@ -334,6 +336,7 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
     await queue.current;
     generation.current++;
     await reload();
+    generation.current++;
   }, [reload]);
 
   const unavailable = useCallback(() => toast.error("No disponible con datos en la nube"), [toast]);

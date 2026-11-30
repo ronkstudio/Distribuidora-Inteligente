@@ -14,6 +14,7 @@ import { registerPayment } from "../src/lib/services/accounts.ts";
 import { deleteProduct } from "../src/lib/services/catalog.ts";
 import { setListPrice } from "../src/lib/services/pricing.ts";
 import type { Database } from "../src/lib/domain/types.ts";
+import { normalize } from "../src/lib/data/repository.ts";
 
 let failed = 0;
 const ok = (cond: unknown, msg: string) => {
@@ -66,10 +67,10 @@ async function apply(prev: Rows, next: Rows, useRevs = revs) {
 }
 
 /** Lee todo como lo devuelve la API (JSON). */
-async function load(): Promise<{ company: CompanyRow; rows: Rows }> {
+async function load(cid = companyId): Promise<{ company: CompanyRow; rows: Rows }> {
   const rows = emptyRows();
-  for (const t of TABLES) rows[t] = (await pg.query<{ r: Row }>(`select to_jsonb(x) r from public.${t} x where company_id = $1`, [companyId])).rows.map((x) => x.r);
-  const company = (await pg.query<{ r: CompanyRow }>(`select to_jsonb(c) r from public.companies c where id = $1`, [companyId])).rows[0].r;
+  for (const t of TABLES) rows[t] = (await pg.query<{ r: Row }>(`select to_jsonb(x) r from public.${t} x where company_id = $1`, [cid])).rows.map((x) => x.r);
+  const company = (await pg.query<{ r: CompanyRow }>(`select to_jsonb(c) r from public.companies c where id = $1`, [cid])).rows[0].r;
   return { company, rows };
 }
 
@@ -185,6 +186,69 @@ const notes = (await pg.query<{ notes: string }>("select notes from public.order
 const cat = (await pg.query<{ n: number }>("select count(*)::int n from public.categories where company_id = $1 and id = 'cat_nueva'", [companyId])).rows[0].n;
 ok(rejected.includes("conflicto") && notes === "Cambio de la persona 1", "el segundo cambio se frena y no pisa al primero");
 ok(cat === 0, "de la acción rechazada no se guarda nada (todo o nada)");
+
+
+console.log("\nAdjuntos guardados en Storage (solo la ruta)");
+const withFile = structuredClone(mine);
+withFile.orders.find((o) => o.id === order.id)!.attachments.push({ id: "att_x", name: "remito.jpg", type: "image/jpeg", size: 1234, dataUrl: "", path: `${companyId}/att_x-remito.jpg`, addedAt: "2026-11-30T12:00:00.000Z" });
+await apply(rowsFromDb(mine, companyId), rowsFromDb(withFile, companyId));
+server = await load();
+const reloaded = normalize(dbFromRows(server.company, server.rows, seed.settings));
+const att = reloaded.orders.find((o) => o.id === order.id)!.attachments[0];
+ok(att?.path === `${companyId}/att_x-remito.jpg` && att.dataUrl === "", "el adjunto vuelve con su ruta después de cargar y normalizar");
+const rowOf = (d: Database) => JSON.stringify(stable(rowsFromDb(d, companyId).orders.find((r) => r.id === order.id)));
+ok(rowOf(withFile) === rowOf(reloaded), "y el pedido no genera cambios fantasma al volver a guardar");
+
+console.log("\nDepósito y chofer, con la lógica de la app");
+const DEP = "00000000-0000-0000-0000-0000000000d1";
+const CHO = "00000000-0000-0000-0000-0000000000c1";
+async function actAs(uid: string) {
+  await pg.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid}', false); select set_config('request.jwt.claims', '{"sub":"${uid}"}', false); set role authenticated;`);
+}
+await pg.exec(`reset role; insert into auth.users values ('${DEP}', false), ('${CHO}', false);
+  insert into public.company_members (company_id, user_id, role) values ('${companyId}', '${DEP}', 'deposito'), ('${companyId}', '${CHO}', 'chofer');`);
+await actAs(OWNER);
+let cur = reloaded;
+let curRows = rowsFromDb(cur, companyId);
+const step = async (who: string, fn: (d: Database) => void) => {
+  const next = structuredClone(cur);
+  fn(next);
+  await actAs(who);
+  try {
+    await apply(curRows, rowsFromDb(next, companyId));
+    cur = next;
+    curRows = rowsFromDb(next, companyId);
+    return "";
+  } catch (e) {
+    return (e as Error).message;
+  } finally {
+    await actAs(OWNER);
+  }
+};
+let roleOrder = "";
+ok(!(await step(OWNER, (d) => {
+  roleOrder = createOrder(d, { clientId: client.id, channel: "telefono", status: "confirmado", items: [{ key: "r", productId: product.id, presentationId: product.presentations[0].id, quantity: 3 }], notes: "", actor: "Administrador" }).id;
+})), "administración carga un pedido confirmado");
+ok(!(await step(DEP, (d) => changeStatus(d, roleOrder, "en_preparacion"))), "depósito lo pasa a preparación (con su reserva de stock)");
+ok(!(await step(DEP, (d) => changeStatus(d, roleOrder, "listo"))), "depósito lo marca listo");
+ok((await step(DEP, (d) => setListPrice(d, list.id, product.id, 1))).length > 0, "depósito no puede cambiar precios desde la app");
+ok(!(await step(CHO, (d) => changeStatus(d, roleOrder, "entregado"))), "el chofer lo entrega (descuenta stock)");
+ok(!(await step(CHO, (d) => void registerPayment(d, { clientId: client.id, amount: 50, method: "efectivo", orderId: roleOrder }))), "el chofer registra el cobro");
+ok((await step(CHO, (d) => void (d.clients.find((c) => c.id === client.id)!.phone = "123"))).length > 0, "el chofer no edita clientes");
+server = await load();
+ok(canon(dbFromRows(server.company, server.rows, seed.settings)) === canon(cur), "lo guardado por cada rol coincide con lo que muestra la app");
+
+console.log("\nDistribuidora nueva desde la pantalla de ingreso");
+const co2 = (await pg.query<{ id: string }>("select public.crear_distribuidora('Distribuidora Nueva', 'nueva') as id")).rows[0].id;
+const fresh = createSeedDatabase();
+fresh.settings.businessName = "Distribuidora Nueva";
+const ops = buildSaveOps(co2, emptyRows(), rowsFromDb(fresh, co2), null, fresh.settings, {});
+ok(ops.some((o) => o.t === "companies"), "la configuración va en el mismo envío");
+await pg.query("select public.guardar_cambios($1, $2::jsonb, null)", [co2, JSON.stringify(ops)]);
+const s2 = await load(co2);
+const db2 = dbFromRows(s2.company, s2.rows, createSeedDatabase().settings);
+ok(canon(db2) === canon(fresh), `se sube todo en una sola llamada (${fresh.products.length} productos, ${fresh.orders.length} pedidos) y vuelve igual`);
+ok(s2.company.name === "Distribuidora Nueva", "con el nombre elegido");
 
 console.log(failed ? `\n${failed} prueba(s) fallaron` : "\nTodas las pruebas de sincronización pasaron");
 process.exit(failed ? 1 : 0);
