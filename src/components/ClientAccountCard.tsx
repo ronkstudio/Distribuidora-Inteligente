@@ -7,7 +7,7 @@ import { useConfirm } from "@/components/ui/Modal";
 import { clientAccount, deletePayment } from "@/lib/services/accounts";
 import { useStore } from "@/lib/store/StoreProvider";
 import { orderHref } from "@/lib/routes";
-import { fmtDate, fmtMoney } from "@/lib/utils/format";
+import { fmtDate, fmtMoney, plural } from "@/lib/utils/format";
 import { PaymentModal } from "./PaymentModal";
 import { Badge, Button, Card, CardHeader, EmptyState, cx } from "./ui/primitives";
 
@@ -43,7 +43,7 @@ export function ClientAccountCard({ clientId }: { clientId: string }) {
           <p className={cx("tabular text-xl font-semibold", acc.balance > 0.009 ? "text-ink" : "text-ok")}>
             {acc.balance < -0.009 ? `${fmtMoney(-acc.balance)} a favor` : acc.balance > 0.009 ? fmtMoney(acc.balance) : "Al día"}
           </p>
-          {acc.unpaid.length > 0 && <p className="text-[12px] text-ink-3">{acc.unpaid.length} entregas impagas · la más antigua hace {acc.oldestDueDays} días</p>}
+          {acc.unpaid.length > 0 && <p className="text-[12px] text-ink-3">{plural(acc.unpaid.length, "entrega impaga", "entregas impagas")} · {acc.unpaid.length === 1 ? "hace" : "la más antigua hace"} {plural(acc.oldestDueDays, "día")}</p>}
         </div>
         <div className="bg-surface px-4 py-3">
           <p className="text-[12px] text-ink-3">Límite de crédito</p>

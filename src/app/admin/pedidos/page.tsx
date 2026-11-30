@@ -13,7 +13,7 @@ import { orderTotals } from "@/lib/services/pricing";
 import { fmtDeliveryDay, isDeliveryOverdue } from "@/lib/services/delivery";
 import { orderWarnings } from "@/lib/services/validation";
 import { useDb } from "@/lib/store/StoreProvider";
-import { dayKey, fmtDateTime, fmtMoney, fmtShort, orderCode } from "@/lib/utils/format";
+import { dayKey, fmtDateTime, fmtMoney, fmtShort, orderCode, plural } from "@/lib/utils/format";
 import { downloadCSV } from "@/lib/utils/csv";
 import { norm } from "@/lib/utils/id";
 import { orderHref } from "@/lib/routes";
@@ -125,7 +125,7 @@ function OrdersPage() {
     <>
       <PageHeader
         title="Pedidos"
-        description={`${db.orders.length} pedidos registrados`}
+        description={`${plural(db.orders.length, "pedido registrado", "pedidos registrados")}`}
         actions={
           <>
             <Button onClick={exportCsv} disabled={rows.length === 0} icon={<Download className="h-4 w-4" />}>
@@ -305,7 +305,7 @@ function OrdersPage() {
                           {orderCode(o.number)} · {fmtDateTime(o.createdAt)}
                         </p>
                         <p className="text-[12px] text-ink-3">
-                          {CHANNEL_LABEL[o.channel]} · {o.items.length} productos
+                          {CHANNEL_LABEL[o.channel]} · {plural(o.items.length, "producto")}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">

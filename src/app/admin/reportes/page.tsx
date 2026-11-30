@@ -11,7 +11,7 @@ import { periodFromPreset, salesReport } from "@/lib/services/reports";
 import { useDb } from "@/lib/store/StoreProvider";
 import { clientHref } from "@/lib/routes";
 import { downloadCSV } from "@/lib/utils/csv";
-import { dayKey, fmtDate, fmtMoney0, fmtNum } from "@/lib/utils/format";
+import { dayKey, fmtDate, fmtMoney0, fmtNum, plural } from "@/lib/utils/format";
 
 type Preset = "7d" | "30d" | "90d" | "mes" | "mes_anterior";
 type View = "productos" | "clientes" | "categorias" | "canales";
@@ -67,7 +67,7 @@ export default function ReportsPage() {
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Ventas" value={fmtMoney0(r.amount)} sub={`${r.orders} pedidos · ${r.activeClients} clientes`} icon={<DollarSign className="h-4 w-4" />} tone="blue" />
+        <Stat label="Ventas" value={fmtMoney0(r.amount)} sub={`${plural(r.orders, "pedido")} · ${plural(r.activeClients, "cliente")}`} icon={<DollarSign className="h-4 w-4" />} tone="blue" />
         <Stat label="Ganancia bruta" value={fmtMoney0(r.profit)} sub={`Margen ${pct(r.margin)}${r.estimatedCost ? " (estimado)" : ""}`} icon={<Percent className="h-4 w-4" />} tone="green" />
         <Stat label="Ticket promedio" value={fmtMoney0(r.average)} icon={<Receipt className="h-4 w-4" />} />
         <Stat label="Pedidos por el portal" value={pct(r.portalShare)} sub="Cuanto más alto, menos carga manual" icon={<ShoppingBag className="h-4 w-4" />} tone="violet" />

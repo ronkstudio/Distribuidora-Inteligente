@@ -4,7 +4,7 @@
  * Las advertencias no bloquean: el administrador revisa y decide.
  */
 import type { Database, ID, Order } from "../domain/types.ts";
-import { fmtMoney } from "../utils/format.ts";
+import { fmtMoney, unitPlural } from "../utils/format.ts";
 import { available } from "./inventory.ts";
 import { clientAccount } from "./accounts.ts";
 import { orderTotals, priceForClient } from "./pricing.ts";
@@ -89,7 +89,7 @@ export function checkItems(db: Database, clientId: ID | null, items: CheckItem[]
     const need = demand.get(p.id) ?? 0;
     if (avail <= 0) out.push({ code: "agotado", level: "warning", index, message: "Producto agotado" });
     else if (need > avail) {
-      out.push({ code: "stock_insuficiente", level: "warning", index, message: `Stock insuficiente: pide ${need} ${p.baseUnit}, disponible ${avail}` });
+      out.push({ code: "stock_insuficiente", level: "warning", index, message: `Stock insuficiente: pide ${need} ${unitPlural(need, p.baseUnit)}, disponible ${avail}` });
     }
 
     const key = `${p.id}|${it.presentationId}`;
@@ -104,7 +104,7 @@ export function checkItems(db: Database, clientId: ID | null, items: CheckItem[]
           code: "cantidad_inusual",
           level: "warning",
           index,
-          message: `Cantidad inusual: ${units} ${p.baseUnit} vs. ${Math.round(usual.avg)} habituales`,
+          message: `Cantidad inusual: ${units} ${unitPlural(units, p.baseUnit)} vs. ${Math.round(usual.avg)} habituales`,
         });
       }
       if (typeof it.unitPrice === "number") {

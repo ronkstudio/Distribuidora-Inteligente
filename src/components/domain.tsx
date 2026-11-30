@@ -4,7 +4,7 @@ import { Beer, Cookie, Droplets, Package, Snowflake, SprayCan, Sparkles, Milk, W
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/domain/constants";
 import type { OrderStatus, Product } from "@/lib/domain/types";
 import { available, stockLevel } from "@/lib/services/inventory";
-import { fmtMoney, fmtNum } from "@/lib/utils/format";
+import { fmtMoney, fmtNum, unitPlural } from "@/lib/utils/format";
 import { Badge, cx } from "./ui/primitives";
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
@@ -26,7 +26,7 @@ export function StockText({ product }: { product: Product }) {
   const a = available(product);
   return (
     <span className="tabular">
-      {fmtNum(a)} <span className="text-ink-4">{product.baseUnit}</span>
+      {fmtNum(a)} <span className="text-ink-4">{unitPlural(a, product.baseUnit)}</span>
     </span>
   );
 }

@@ -13,7 +13,7 @@ import { CLIENT_CANCELLABLE } from "@/lib/services/orders";
 import { usePortalActions } from "@/components/portal/PortalBackend";
 import { ContactButton } from "@/components/portal/ContactButton";
 import type { PortalOrder } from "@/lib/services/portal";
-import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
+import { fmtDateTime, fmtMoney, orderCode, plural } from "@/lib/utils/format";
 
 function MyOrders() {
   const { view, link, replace, add, cart } = usePortal();
@@ -94,7 +94,7 @@ function MyOrders() {
                   <StatusBadge status={o.status} />
                 </div>
                 <p className="mt-0.5 text-[12px] text-ink-3">
-                  {fmtDateTime(o.createdAt)} · {o.items.length} productos
+                  {fmtDateTime(o.createdAt)} · {plural(o.items.length, "producto")}
                 </p>
               </div>
               <span className="tabular text-sm font-semibold">{fmtMoney(o.total)}</span>

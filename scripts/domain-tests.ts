@@ -17,7 +17,7 @@ import { periodFromPreset, salesReport } from "../src/lib/services/reports.ts";
 import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } from "../src/lib/services/importer.ts";
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
 import { normalize, parseBackup } from "../src/lib/data/repository.ts";
-import { orderCode, round2 } from "../src/lib/utils/format.ts";
+import { dayKey, orderCode, plural, round2, unitPlural } from "../src/lib/utils/format.ts";
 import { defaultSchedule, normalizeSchedule, scheduleErrors, scheduleSummary } from "../src/lib/services/schedule.ts";
 import { waLink, waNumber } from "../src/lib/utils/phone.ts";
 
@@ -377,6 +377,17 @@ console.log("\nZonas: localidades de los clientes y asignación rápida");
   ok(clientCities(d).some((c) => c.city === "Villa Nueva Inventada" && !c.zone), "una localidad nueva aparece sin zona");
   assignCityToZone(d, "villa nueva inventada", z0.id);
   ok(zoneForCity(d, "Villa Nueva Inventada")?.id === z0.id, "y se asigna con un toque (sin importar mayúsculas)");
+}
+
+console.log("\nTextos: singular y plural, fecha local");
+{
+  ok(plural(1, "pedido") === "1 pedido" && plural(3, "pedido") === "3 pedidos" && plural(0, "producto") === "0 productos", "1 pedido, 3 pedidos");
+  ok(plural(1, "entrega impaga", "entregas impagas") === "1 entrega impaga", "plural con forma propia");
+  ok(unitPlural(1, "unidad") === "unidad" && unitPlural(72, "unidad") === "unidades" && unitPlural(260, "botella") === "botellas", "unidades de medida en plural");
+  ok(unitPlural(3, "bidon") === "bidones", "consonante final: agrega es");
+  ok(unitPlural(5, "lápiz") === "lápices" && unitPlural(2, "u.") === "u." && unitPlural(4, "kg neto") === "kg neto", "abreviaturas y frases quedan igual");
+  const late = new Date(2026, 10, 30, 23, 30);
+  ok(dayKey(late) === "2026-11-30", "a las 23:30 sigue siendo hoy (no la fecha UTC)");
 }
 
 console.log(failed ? `\n${failed} FALLAS` : "\nTodo OK");

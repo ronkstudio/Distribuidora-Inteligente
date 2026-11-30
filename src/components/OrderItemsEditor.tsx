@@ -7,7 +7,7 @@ import type { DraftItem } from "@/lib/services/orders";
 import { priceForClient, itemSubtotal } from "@/lib/services/pricing";
 import { checkItems, type ItemWarning } from "@/lib/services/validation";
 import { useDb } from "@/lib/store/StoreProvider";
-import { fmtMoney, round2 } from "@/lib/utils/format";
+import { fmtMoney, round2, unitPlural } from "@/lib/utils/format";
 import { uid } from "@/lib/utils/id";
 import { ProductThumb } from "./domain";
 import { ProductPicker } from "./ProductPicker";
@@ -164,7 +164,7 @@ export function OrderItemsEditor({
                     {p?.presentations.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
-                        {x.factor > 1 ? ` (${x.factor} ${p.baseUnit})` : ""}
+                        {x.factor > 1 ? ` (${x.factor} ${unitPlural(x.factor, p.baseUnit)})` : ""}
                       </option>
                     ))}
                   </select>
@@ -220,7 +220,7 @@ export function OrderItemsEditor({
                   <p className="tabular text-sm font-semibold">{p ? fmtMoney(itemSubtotal({ quantity: it.quantity || 0, unitPrice: effective })) : "—"}</p>
                   {pres && pres.factor > 1 && it.quantity > 0 && (
                     <p className="tabular text-[11px] text-ink-4">
-                      = {it.quantity * pres.factor} {p?.baseUnit}
+                      = {it.quantity * pres.factor} {p ? unitPlural(it.quantity * pres.factor, p.baseUnit) : ""}
                     </p>
                   )}
                 </div>

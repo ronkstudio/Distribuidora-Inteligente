@@ -15,7 +15,7 @@ import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
 import { clientStats } from "@/lib/services/stats";
 import { useStore } from "@/lib/store/StoreProvider";
 import { PortalLinkCard } from "@/components/PortalLinkCard";
-import { fmtDate, fmtDateTime, fmtMoney, fmtMoney0, fmtRelative, orderCode } from "@/lib/utils/format";
+import { fmtDate, fmtDateTime, fmtMoney, fmtMoney0, fmtRelative, orderCode, unitPlural } from "@/lib/utils/format";
 import { orderHref, portalHref } from "@/lib/routes";
 
 function ClientProfile() {
@@ -132,7 +132,7 @@ function ClientProfile() {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{t.name}</p>
                         <p className="text-[12px] text-ink-3">
-                          En {t.times} pedidos · {Math.round(t.units / t.times)} {p?.baseUnit ?? "u."} promedio
+                          En {t.times} {t.times === 1 ? "pedido" : "pedidos"} · {Math.round(t.units / t.times)} {p ? unitPlural(Math.round(t.units / t.times), p.baseUnit) : "u."} promedio
                         </p>
                       </div>
                     </li>

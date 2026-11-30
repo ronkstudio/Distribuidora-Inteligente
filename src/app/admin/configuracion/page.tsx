@@ -18,6 +18,7 @@ import { parseBackup } from "@/lib/data/repository";
 import { createEmptyDatabase } from "@/lib/data/seed";
 import { useStore } from "@/lib/store/StoreProvider";
 import { resizeImage } from "@/lib/utils/files";
+import { dayKey } from "@/lib/utils/format";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -102,7 +103,7 @@ export default function SettingsPage() {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `distribuidora-datos-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `distribuidora-datos-${dayKey(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -245,7 +246,7 @@ export default function SettingsPage() {
                   ) : (
                     <>
                       <span className="flex-1 text-sm">{c.name}</span>
-                      <span className="text-[12px] text-ink-3">{n} productos</span>
+                      <span className="text-[12px] text-ink-3">{n} {n === 1 ? "producto" : "productos"}</span>
                       <button onClick={() => setEditCat({ id: c.id, name: c.name })} className="rounded p-1.5 text-ink-4 hover:bg-surface-3 hover:text-ink-2" aria-label="Renombrar">
                         <Pencil className="h-3.5 w-3.5" />
                       </button>

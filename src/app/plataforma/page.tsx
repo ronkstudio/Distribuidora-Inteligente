@@ -27,10 +27,10 @@ import {
 } from "@/lib/cloud/platform";
 import { BASE_PATH, CLOUD_ENABLED, cloudError, supabase } from "@/lib/cloud/supabase";
 import { downloadCSV } from "@/lib/utils/csv";
-import { fmtDate, fmtMoney, fmtRelative } from "@/lib/utils/format";
+import { dayKey, fmtDate, fmtMoney, fmtRelative } from "@/lib/utils/format";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayKey(new Date());
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (

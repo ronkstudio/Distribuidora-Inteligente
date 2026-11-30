@@ -43,3 +43,14 @@ export function fmtShort(iso: string) {
   const d = new Date(iso);
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
+
+/** "1 pedido", "3 pedidos". El plural por defecto agrega "s". */
+export function plural(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Plural de una unidad de medida: "unidad" → "unidades", "paquete" → "paquetes", "kilo" → "kilos". */
+export function unitPlural(n: number, unit: string) {
+  if (n === 1 || !unit || /\s|\.$/.test(unit)) return unit;
+  return /[aeiouáéíóú]$/i.test(unit) ? `${unit}s` : /z$/i.test(unit) ? `${unit.slice(0, -1)}ces` : `${unit}es`;
+}

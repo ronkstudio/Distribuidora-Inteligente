@@ -128,7 +128,7 @@ function ClientsPage() {
                     </div>
                     <div className="text-right">
                       <p className="tabular text-sm font-medium">{fmtMoney0(total)}</p>
-                      <p className="text-[12px] text-ink-3">{count} pedidos</p>
+                      <p className="text-[12px] text-ink-3">{count} {count === 1 ? "pedido" : "pedidos"}</p>
                     </div>
                   </Link>
                 </li>

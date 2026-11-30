@@ -1,6 +1,6 @@
 import { MOVEMENT_LABEL } from "../domain/constants.ts";
 import type { Database, ID, MovementType, Order, OrderItem, Product } from "../domain/types.ts";
-import { orderCode } from "../utils/format.ts";
+import { orderCode, unitPlural } from "../utils/format.ts";
 import { nowISO, uid } from "../utils/id.ts";
 import { logAudit } from "./audit.ts";
 
@@ -82,7 +82,7 @@ export function applyMovement(db: Database, productId: ID, type: MovementType, q
     note: opts.note,
   });
   if (!opts.silentAudit) {
-    logAudit(db, "inventario", type, `${MOVEMENT_LABEL[type]}: ${p.name} ${signed > 0 ? "+" : ""}${signed} ${p.baseUnit}${opts.note ? ` · ${opts.note}` : ""}`, productId, at);
+    logAudit(db, "inventario", type, `${MOVEMENT_LABEL[type]}: ${p.name} ${signed > 0 ? "+" : ""}${signed} ${unitPlural(Math.abs(signed), p.baseUnit)}${opts.note ? ` · ${opts.note}` : ""}`, productId, at);
   }
 }
 

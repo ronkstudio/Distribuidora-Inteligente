@@ -6,7 +6,7 @@ import type { ID, Product } from "@/lib/domain/types";
 import { available } from "@/lib/services/inventory";
 import { priceForClient } from "@/lib/services/pricing";
 import { useDb } from "@/lib/store/StoreProvider";
-import { fmtMoney } from "@/lib/utils/format";
+import { fmtMoney, unitPlural } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
 import { ProductThumb } from "./domain";
 import { cx } from "./ui/primitives";
@@ -118,7 +118,7 @@ export function ProductPicker({
                   <span className="shrink-0 text-right">
                     <span className="tabular block text-[13px] font-medium">{fmtMoney(priceForClient(db, clientId, p.id, unit.id))}</span>
                     <span className={cx("tabular block text-[11px]", a <= 0 ? "text-bad" : a <= p.minStock ? "text-warn" : "text-ink-3")}>
-                      {a <= 0 ? "Agotado" : `${a} ${p.baseUnit}`}
+                      {a <= 0 ? "Agotado" : `${a} ${unitPlural(a, p.baseUnit)}`}
                     </span>
                   </span>
                 </button>

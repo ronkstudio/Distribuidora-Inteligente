@@ -32,7 +32,7 @@ import { orderTotals } from "@/lib/services/pricing";
 import { receivables } from "@/lib/services/accounts";
 import { isDeliveryOverdue } from "@/lib/services/delivery";
 import { dashboardStats } from "@/lib/services/stats";
-import { fmtDateTime, fmtMoney, fmtMoney0, fmtShort, orderCode } from "@/lib/utils/format";
+import { fmtDateTime, fmtMoney, fmtMoney0, fmtShort, orderCode, plural } from "@/lib/utils/format";
 import { orderHref } from "@/lib/routes";
 
 export default function Dashboard() {
@@ -63,7 +63,7 @@ export default function Dashboard() {
       icon: <AlertTriangle className="h-4 w-4" />,
       text: (
         <>
-          {orderCode(order.number)} · {clientName(order.clientId)} necesita revisión: {[...new Set(warnings.map((w) => w.message.split(":")[0]))].slice(0, 2).join(", ")}
+          {orderCode(order.number)} · {clientName(order.clientId)} {order.status === "recibido" || order.status === "pendiente_revision" ? "necesita revisión" : "tiene avisos"}:{[...new Set(warnings.map((w) => w.message.split(":")[0]))].slice(0, 2).join(", ")}
           {warnings.length > 2 ? "…" : ""}
         </>
       ),
@@ -96,7 +96,7 @@ export default function Dashboard() {
         <Stat label="En preparación / listos" value={s.preparing} icon={<PackageOpen className="h-4 w-4" />} tone="violet" href="/admin/pedidos/?estado=preparacion" />
         <Stat label="Entregados" value={s.delivered} sub="Total histórico" icon={<Truck className="h-4 w-4" />} tone="green" href="/admin/pedidos/?estado=entregado" />
         <Stat label="Total vendido hoy" value={fmtMoney0(s.soldToday)} sub="Pedidos de hoy, sin cancelados" icon={<DollarSign className="h-4 w-4" />} tone="green" />
-        <Stat label="Por cobrar" value={fmtMoney0(rec.total)} sub={rec.overdue30 > 0 ? `${fmtMoney0(rec.overdue30)} con más de 30 días` : `${rec.clients} clientes con saldo`} icon={<Wallet className="h-4 w-4" />} tone={rec.overdue30 > 0 ? "red" : "blue"} href="/admin/cobranzas" />
+        <Stat label="Por cobrar" value={fmtMoney0(rec.total)} sub={rec.overdue30 > 0 ? `${fmtMoney0(rec.overdue30)} con más de 30 días` : `${plural(rec.clients, "cliente")} con saldo`} icon={<Wallet className="h-4 w-4" />} tone={rec.overdue30 > 0 ? "red" : "blue"} href="/admin/cobranzas" />
         <Stat
           label="Stock bajo o agotado"
           value={s.lowStock.length + s.outOfStock.length}

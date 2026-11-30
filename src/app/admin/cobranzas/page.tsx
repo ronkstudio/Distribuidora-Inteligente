@@ -9,7 +9,7 @@ import { PAYMENT_METHOD_LABEL, receivables } from "@/lib/services/accounts";
 import { useDb } from "@/lib/store/StoreProvider";
 import { clientHref } from "@/lib/routes";
 import { downloadCSV } from "@/lib/utils/csv";
-import { dayKey, fmtDate, fmtMoney, fmtMoney0 } from "@/lib/utils/format";
+import { dayKey, fmtDate, fmtMoney, fmtMoney0, plural } from "@/lib/utils/format";
 
 /** Antigüedad de la deuda: semáforo simple. */
 function AgeBadge({ days }: { days: number }) {
@@ -50,7 +50,7 @@ export default function CollectionsPage() {
         <Stat label="Total por cobrar" value={fmtMoney0(r.total)} icon={<Wallet className="h-4 w-4" />} tone="blue" />
         <Stat label="Vencido (+30 días)" value={fmtMoney0(r.overdue30)} icon={<CalendarClock className="h-4 w-4" />} tone={r.overdue30 > 0 ? "red" : "neutral"} />
         <Stat label="Clientes con deuda" value={r.clients} icon={<Users className="h-4 w-4" />} />
-        <Stat label="Cobrado en 30 días" value={fmtMoney0(collected30)} sub={`${recent.length} cobros`} icon={<Banknote className="h-4 w-4" />} tone="green" />
+        <Stat label="Cobrado en 30 días" value={fmtMoney0(collected30)} sub={plural(recent.length, "cobro")} icon={<Banknote className="h-4 w-4" />} tone="green" />
       </div>
 
       <Tabs

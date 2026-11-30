@@ -11,7 +11,7 @@ import type { PriceList, PriceListKind } from "@/lib/domain/types";
 import { setClientPriceList } from "@/lib/services/catalog";
 import { createPriceList, deletePriceList, listUnitPrice, setListPrice, updatePriceList, type PriceListInput } from "@/lib/services/pricing";
 import { useStore } from "@/lib/store/StoreProvider";
-import { fmtMoney } from "@/lib/utils/format";
+import { fmtMoney, plural } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
 
 function ListForm({ list, onClose }: { list?: PriceList; onClose: (id?: string) => void }) {
@@ -163,7 +163,7 @@ function ListsPage() {
                   {l.adjustmentPct === 0 ? "Precio base" : `${l.adjustmentPct > 0 ? "+" : ""}${l.adjustmentPct}% sobre base`} · {Object.keys(l.prices).length} precios propios
                 </p>
                 <p className="mt-1 flex items-center gap-1 text-[12px] text-ink-3">
-                  <Users className="h-3 w-3" /> {n} clientes
+                  <Users className="h-3 w-3" /> {plural(n, "cliente")}
                 </p>
               </button>
             );

@@ -1,7 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fmtMoney0 } from "@/lib/utils/format";
+import { fmtMoney0, plural } from "@/lib/utils/format";
 
 interface Day {
   key: string;
@@ -17,7 +17,7 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Day }
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] shadow-[var(--shadow-pop)]">
       <p className="font-medium text-ink">{d.label}</p>
       <p className="tabular mt-1 font-semibold text-ink">{fmtMoney0(d.importe)}</p>
-      <p className="text-ink-3">{d.pedidos} pedidos</p>
+      <p className="text-ink-3">{plural(d.pedidos, "pedido")}</p>
     </div>
   );
 }

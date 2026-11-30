@@ -10,7 +10,7 @@ import type { Database, Order } from "@/lib/domain/types";
 import { deliveryRoute, excludedOrders, pickingList, restockSuggestions } from "@/lib/services/operations";
 import { itemSubtotal, listUnitPrice, orderTotals, presentationPrice } from "@/lib/services/pricing";
 import { useDb } from "@/lib/store/StoreProvider";
-import { fmtDate, fmtDateTime, fmtMoney, fmtNum, orderCode } from "@/lib/utils/format";
+import { fmtDate, fmtDateTime, fmtMoney, fmtNum, orderCode, plural, unitPlural } from "@/lib/utils/format";
 
 type Kind = "remito" | "preparacion" | "reparto" | "reposicion" | "lista";
 const TITLES: Record<Kind, string> = {
@@ -194,7 +194,7 @@ function Remito({ db, order, prices }: { db: Database; order: Order; prices: boo
       <div className="mt-3 flex justify-between gap-6">
         <div className="max-w-[60%] text-[12px] text-ink-2">
           <p>
-            {order.items.length} productos · {fmtNum(t.units)} bultos
+            {plural(order.items.length, "producto")} · {fmtNum(t.units)} {t.units === 1 ? "bulto" : "bultos"}
           </p>
           {order.notes && (
             <p className="mt-2">
@@ -245,7 +245,7 @@ function Picking({ db, ids }: { db: Database; ids: string[] }) {
           <>
             <p>{fmtDateTime(new Date().toISOString())}</p>
             <p>
-              {orders.length} pedidos · {rows.length} productos
+              {plural(orders.length, "pedido")} · {plural(rows.length, "producto")}
             </p>
           </>
         }
@@ -289,7 +289,7 @@ function Picking({ db, ids }: { db: Database; ids: string[] }) {
                 <td className={td}>{r.name}</td>
                 <td className={`${td} font-semibold`}>{r.byPresentation.map((p) => `${fmtNum(p.qty)} × ${p.name}`).join(" + ")}</td>
                 <td className={`${td} tabular text-right`}>
-                  {fmtNum(r.totalUnits)} <span className="text-ink-3">{r.baseUnit}</span>
+                  {fmtNum(r.totalUnits)} <span className="text-ink-3">{unitPlural(r.totalUnits, r.baseUnit)}</span>
                 </td>
                 <td className={`${td} tabular text-right ${short ? "font-semibold text-bad" : "text-ink-3"}`}>
                   {fmtNum(r.stock)}
@@ -409,7 +409,7 @@ function Restock({ db, days }: { db: Database; days: number }) {
         right={
           <>
             <p>{fmtDate(new Date().toISOString())}</p>
-            <p>{rows.length} productos</p>
+            <p>{plural(rows.length, "producto")}</p>
           </>
         }
       />
@@ -439,7 +439,7 @@ function Restock({ db, days }: { db: Database; days: number }) {
               <td className={`${td} tabular text-right text-ink-3`}>{fmtNum(r.demand)}</td>
               <td className={`${td} font-semibold`}>
                 {fmtNum(r.purchase.qty)} × {r.purchase.name}
-                {r.purchase.factor > 1 && <span className="font-normal text-ink-3"> ({fmtNum(r.suggestedUnits)} {r.product.baseUnit})</span>}
+                {r.purchase.factor > 1 && <span className="font-normal text-ink-3"> ({fmtNum(r.suggestedUnits)} {unitPlural(r.suggestedUnits, r.product.baseUnit)})</span>}
               </td>
             </tr>
           ))}

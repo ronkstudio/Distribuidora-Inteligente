@@ -48,7 +48,7 @@ function Catalog() {
           Solo productos con stock
         </label>
       </div>
-      <p className="mb-3 text-[13px] text-ink-3">{items.length} productos · precios de tu lista</p>
+      <p className="mb-3 text-[13px] text-ink-3">{items.length} {items.length === 1 ? "producto" : "productos"} · precios de tu lista</p>
       {items.length === 0 ? (
         <EmptyState icon={<PackageSearch className="h-5 w-5" />} title="No encontramos productos" description="Probá con otra palabra o elegí otra categoría." />
       ) : (

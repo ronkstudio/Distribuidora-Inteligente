@@ -11,7 +11,7 @@ import { useConfirm } from "@/components/ui/Modal";
 import { Button, EmptyState, Field, Input, Textarea } from "@/components/ui/primitives";
 import { fmtDeadline, fmtDeliveryDay } from "@/lib/services/delivery";
 import { usePortalActions } from "@/components/portal/PortalBackend";
-import { fmtMoney } from "@/lib/utils/format";
+import { dayKey, fmtMoney, plural } from "@/lib/utils/format";
 
 export default function Cart() {
   const { view, priced, total, setQty, remove, clear, link } = usePortal();
@@ -23,7 +23,7 @@ export default function Cart() {
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayKey(new Date());
   const errors: Record<string, string> = {};
   if (!address.trim()) errors.address = "Indicá dónde entregamos";
   if (date && date < today) errors.date = "La fecha no puede ser anterior a hoy";
@@ -36,7 +36,7 @@ export default function Cart() {
       title: "Confirmar pedido",
       message: (
         <>
-          Vas a enviar un pedido de <b>{priced.length} productos</b> por <b>{fmtMoney(total)}</b>.
+          Vas a enviar un pedido de <b>{plural(priced.length, "producto")}</b> por <b>{fmtMoney(total)}</b>.
           <br />
           La distribuidora lo revisa antes de confirmarlo{outOfStock.length ? "; algunos productos podrían no estar disponibles" : ""}.
         </>
@@ -142,12 +142,12 @@ export default function Cart() {
           </Field>
           {outOfStock.length > 0 && (
             <p className="rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-[12px] text-warn">
-              {outOfStock.length} producto(s) sin stock en este momento. Podés enviarlos igual: la distribuidora te confirmará la disponibilidad.
+              {plural(outOfStock.length, "producto")} sin stock en este momento. Podés enviarlos igual: la distribuidora te confirmará la disponibilidad.
             </p>
           )}
           <div className="border-t border-line pt-3">
             <div className="flex justify-between text-sm text-ink-3">
-              <span>{priced.length} productos</span>
+              <span>{plural(priced.length, "producto")}</span>
               <span className="tabular">{priced.reduce((s, x) => s + x.line.quantity, 0)} unidades</span>
             </div>
             <div className="mt-1 flex justify-between text-lg font-semibold">

@@ -13,7 +13,7 @@ import { applyMovement, available, stockLevel } from "@/lib/services/inventory";
 import { restockSuggestions, type RestockRow } from "@/lib/services/operations";
 import { useStore } from "@/lib/store/StoreProvider";
 import { downloadCSV } from "@/lib/utils/csv";
-import { dayKey, fmtDateTime, fmtMoney0, fmtNum, orderCode } from "@/lib/utils/format";
+import { dayKey, fmtDateTime, fmtMoney0, fmtNum, orderCode, unitPlural } from "@/lib/utils/format";
 import { norm } from "@/lib/utils/id";
 import { orderHref } from "@/lib/routes";
 
@@ -55,7 +55,7 @@ function MovementForm({ product, onClose, suggest }: { product: Product; onClose
       open
       onClose={onClose}
       title="Registrar movimiento"
-      description={`${product.name} ${product.size} · stock físico ${product.stock} ${product.baseUnit}, reservado ${product.reserved}`}
+      description={`${product.name} ${product.size} · stock físico ${product.stock} ${unitPlural(product.stock, product.baseUnit)}, reservado ${product.reserved}`}
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -93,7 +93,7 @@ function MovementForm({ product, onClose, suggest }: { product: Product; onClose
             <Field label="Cantidad">
               <Input type="number" min={0} value={qty} onChange={(e) => setQty(e.target.value === "" ? "" : Number(e.target.value))} autoFocus />
             </Field>
-            <Field label="Presentación" hint={pres.factor > 1 && qty ? `= ${units} ${product.baseUnit}` : undefined}>
+            <Field label="Presentación" hint={pres.factor > 1 && qty ? `= ${units} ${unitPlural(units, product.baseUnit)}` : undefined}>
               <Select value={presId} onChange={(e) => setPresId(e.target.value)}>
                 {product.presentations.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -183,7 +183,7 @@ function RestockPanel({ rows, onMove }: { rows: RestockRow[]; onMove: (r: Restoc
                     </span>
                     {r.purchase.factor > 1 && (
                       <span className="block text-[12px] text-ink-3">
-                        {fmtNum(r.suggestedUnits)} {r.product.baseUnit}
+                        {fmtNum(r.suggestedUnits)} {unitPlural(r.suggestedUnits, r.product.baseUnit)}
                       </span>
                     )}
                   </td>
