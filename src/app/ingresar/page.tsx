@@ -186,7 +186,7 @@ export default function Ingresar() {
                 <Input type="password" autoComplete={creating ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
               </Field>
               {error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{error}</p>}
-              <Button type="submit" className="w-full" disabled={busy}>
+              <Button type="submit" variant="primary" className="w-full" disabled={busy}>
                 {busy ? "Un momento…" : creating ? "Crear cuenta" : "Ingresar"}
               </Button>
               <p className="text-center text-[12px] text-ink-3">
@@ -239,7 +239,7 @@ export default function Ingresar() {
                 ))}
               </div>
               {error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{error}</p>}
-              <Button type="submit" className="w-full" disabled={busy}>
+              <Button type="submit" variant="primary" className="w-full" disabled={busy}>
                 {busy ? "Creando…" : "Crear y entrar al panel"}
               </Button>
             </form>
