@@ -323,5 +323,34 @@ ok((await as(F, () => db.query("delete from storage.objects where bucket_id = 'a
   ok(after.n >= before.n, "la numeración de pedidos no vuelve atrás");
   ok(after.s.email === "" && after.s.phone === "" && after.s.address === "Calle Real 1" && !("dataVersion" in after.s), "se vacían solo los datos de contacto de ejemplo");
 }
+
+// --- Panel de la plataforma (migración 8) ---
+{
+  const co = (await db.query("select id from public.companies where slug = 'uno'")).rows[0].id;
+  await db.query("insert into private.platform_admins (user_id) values ($1)", [D]);
+  const q1 = async (u, sql, params) => (await as(u, () => db.query(sql, params))).rows;
+  ok((await q1(A, "select public.plataforma_soy_admin() v"))[0].v === false, "una distribuidora no es administradora de la plataforma");
+  ok(await fails(A, "select * from public.plataforma_distribuidoras()"), "una distribuidora no ve la lista de distribuidoras");
+  ok(await fails(A, "select public.plataforma_registrar_pago($1, 100, null, '2026-12', 'efectivo', '')", [co]), "ni registra pagos");
+  ok(await fails(A, "select * from private.platform_payments"), "ni lee las tablas de la plataforma directamente");
+  ok(await fails(null, "select * from public.plataforma_distribuidoras()"), "sin sesión, nada");
+  ok((await q1(D, "select public.plataforma_soy_admin() v"))[0].v === true, "la administración de la plataforma se reconoce");
+  let rows = await q1(D, "select * from public.plataforma_distribuidoras()");
+  const r = rows.find((x) => x.company_id === co);
+  ok(r && r.status === "prueba" && r.trial_until && r.members >= 1 && typeof r.orders === "number", "ve cada distribuidora con su uso y en prueba por defecto");
+  ok(!rows.some((x) => "products_list" in x || "settings" in x), "solo números, no los datos de la distribuidora");
+  ok((await q1(D, "select count(*)::int n from public.orders where company_id = $1", [co]))[0].n === 0, "no puede leer los pedidos de una distribuidora");
+  ok(!(await errOf(D, "select public.plataforma_guardar_cuenta($1, 'activa', 15000, null, 'cliente desde diciembre')", [co])), "pasa una distribuidora a activa con su cuota");
+  ok(await fails(D, "select public.plataforma_guardar_cuenta($1, 'regalada', 0, null, '')", [co]), "un estado inválido se rechaza");
+  ok(await fails(D, "select public.plataforma_registrar_pago($1, 15000, null, '2026-13', 'efectivo', '')", [co]), "un período inválido se rechaza");
+  const pid = (await q1(D, "select public.plataforma_registrar_pago($1, 15000, '2026-12-02', '2026-12', 'transferencia', 'dic') id", [co]))[0].id;
+  ok(!!pid, "registra un pago");
+  rows = await q1(D, "select * from public.plataforma_distribuidoras()");
+  const r2 = rows.find((x) => x.company_id === co);
+  ok(r2.status === "activa" && Number(r2.monthly_fee) === 15000 && Number(r2.paid_total) === 15000 && r2.last_period === "2026-12", "la lista muestra cuota, total pagado y último período");
+  ok((await q1(D, "select * from public.plataforma_pagos($1)", [co])).length === 1, "lista los pagos de una distribuidora");
+  ok(!(await errOf(D, "select public.plataforma_borrar_pago($1)", [pid])), "borra un pago mal cargado");
+  ok((await q1(D, "select * from public.plataforma_pagos()")).length === 0, "y ya no aparece");
+}
 console.log(`\n${pass} ok, ${fail} con error`);
 process.exit(fail ? 1 : 0);

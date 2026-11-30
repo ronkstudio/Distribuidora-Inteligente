@@ -1,6 +1,8 @@
 "use client";
 
+import { isPlatformAdmin } from "@/lib/cloud/platform";
 import {
+  Building2,
   BarChart3,
   Cloud,
   CloudUpload,
@@ -99,6 +101,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
       {cloud ? (
         <div className="border-t border-white/10 p-3">
+          <PlatformLink />
           <div className="flex items-center gap-3 rounded-md px-3 py-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-[13px] font-semibold uppercase">{cloud.email.slice(0, 1)}</span>
             <div className="min-w-0 flex-1">
@@ -159,6 +162,27 @@ function DemoModeBanner() {
         Ir a mi distribuidora
       </button>
     </div>
+  );
+}
+
+/** Acceso al panel de la plataforma, solo para quien la administra. */
+function PlatformLink() {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    const cached = sessionStorage.getItem("dc-plataforma");
+    if (cached) return setAdmin(cached === "1");
+    isPlatformAdmin()
+      .then((v) => {
+        sessionStorage.setItem("dc-plataforma", v ? "1" : "0");
+        setAdmin(v);
+      })
+      .catch(() => {});
+  }, []);
+  if (!admin) return null;
+  return (
+    <Link href="/plataforma" className="mb-1 flex items-center gap-2 rounded-md px-3 py-2 text-[13px] text-white/75 hover:bg-white/10 hover:text-white">
+      <Building2 className="h-4 w-4" /> Panel de la plataforma
+    </Link>
   );
 }
 

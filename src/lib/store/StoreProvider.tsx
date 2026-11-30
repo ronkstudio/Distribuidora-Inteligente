@@ -327,6 +327,7 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
 
   const signOut = useCallback(async () => {
     await queue.current;
+    sessionStorage.removeItem("dc-plataforma");
     await supabase().auth.signOut();
     window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/ingresar/`);
   }, []);

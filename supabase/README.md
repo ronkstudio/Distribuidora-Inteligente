@@ -28,6 +28,7 @@ Se aplican en orden (SQL Editor → New query → pegar y ejecutar). Todas ya es
 | `20261203000000_archivos.sql` | Storage: fotos de productos (bucket público `productos`) y adjuntos de pedidos (bucket privado `adjuntos`), cada uno en la carpeta de su distribuidora |
 | `20261204000000_portal_contacto.sql` | La tienda de cada comercio recibe dirección, responsable y horario de la distribuidora (ficha de Contacto) |
 | `20261205000000_empezar_de_cero.sql` | `empezar_de_cero`: el dueño borra productos, clientes, pedidos e historial (por ejemplo los de muestra) y conserva equipo y configuración |
+| `20261206000000_plataforma.sql` | Panel de la plataforma (`/plataforma`): administradores, estado y cuota de cada distribuidora, pagos cargados a mano. Todo en el esquema `private`, solo por funciones `plataforma_*` |
 
 ## Funciones disponibles
 
@@ -69,3 +70,16 @@ Ambas corren las migraciones reales en un Postgres embebido (PGlite).
 
 - **Emails:** el envío de emails que trae Supabase solo llega a miembros de la organización y con pocos envíos por hora. Para que se registren empleados u otras personas hay que configurar un SMTP propio en **Authentication → Emails → SMTP Settings**.
 - La llave `service_role` / `secret` **nunca** va en la app ni en el repositorio.
+
+## Panel de la plataforma
+
+`/plataforma` es para quien ofrece el servicio, no para las distribuidoras. Muestra cada distribuidora con su estado (en prueba, activa, suspendida, de baja), cuota, pagos y números de uso (pedidos, clientes, última actividad); nunca sus productos, clientes ni pedidos.
+
+Para sumar a alguien como administrador de la plataforma (desde el editor SQL):
+
+```sql
+insert into private.platform_admins (user_id)
+select id from auth.users where email = 'su-email';
+```
+
+El estado de la cuenta es informativo: hoy no bloquea a una distribuidora suspendida.
