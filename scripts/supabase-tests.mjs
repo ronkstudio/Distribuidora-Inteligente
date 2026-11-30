@@ -13,7 +13,7 @@ const ok = (cond, msg) => { if (cond) { pass++; console.log("  ok  ", msg); } el
 await db.exec(`
   create role anon nologin; create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, is_anonymous boolean not null default false);
+  create table auth.users (id uuid primary key, is_anonymous boolean not null default false, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable as
@@ -21,6 +21,14 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+
+  -- Lo mínimo de Supabase Storage para probar las reglas de archivos.
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text not null, owner uuid default auth.uid());
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
 
   alter default privileges in schema public grant execute on functions to anon, authenticated;
 `);
@@ -34,13 +42,20 @@ const B = "00000000-0000-0000-0000-00000000000b"; // dueño distribuidora 2
 const C = "00000000-0000-0000-0000-00000000000c"; // comercio, compra a distribuidora 1
 const D = "00000000-0000-0000-0000-00000000000d"; // usuario nuevo
 const E = "00000000-0000-0000-0000-00000000000e"; // comercio que entra por enlace (sesión anónima)
-await db.exec(`insert into auth.users values ('${A}', false),('${B}', false),('${C}', false),('${D}', false),('${E}', true)`);
+const F = "00000000-0000-0000-0000-00000000000f"; // depósito de la distribuidora 1
+const G = "00000000-0000-0000-0000-000000000001"; // chofer de la distribuidora 1
+const EMAIL = { [A]: "a@uno.com", [B]: "b@dos.com", [C]: "c@kiosco.com", [D]: "d@nuevo.com", [F]: "f@uno.com", [G]: "g@uno.com" };
+await db.exec(`insert into auth.users values ('${A}', false, 'a@uno.com'),('${B}', false, 'b@dos.com'),('${C}', false, 'c@kiosco.com'),
+  ('${D}', false, 'd@nuevo.com'),('${E}', true, null),('${F}', false, 'f@uno.com'),('${G}', false, 'g@uno.com')`);
 
 async function as(user, fn) {
-  const claims = user ? JSON.stringify({ sub: user, is_anonymous: user === E }) : "";
+  const claims = user ? JSON.stringify({ sub: user, is_anonymous: user === E, email: EMAIL[user] }) : "";
   await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ""}', false);
     select set_config('request.jwt.claims', '${claims}', false); set role ${user ? "authenticated" : "anon"};`);
   try { return await fn(); } catch (e) { if (process.env.V) console.log("    [err]", e.message); throw e; } finally { await db.exec("reset role"); }
+}
+async function errOf(user, sql, params) {
+  try { await as(user, () => db.query(sql, params)); return ""; } catch (e) { return e.message; }
 }
 async function fails(user, sql, params) {
   try { await as(user, () => db.query(sql, params)); return false; } catch { return true; }
@@ -178,6 +193,108 @@ ok(t2.orders.length === 1 && t2.orders[0].items[0].unitPrice == 900, "el comerci
 await as(A, () => db.query("update public.clients set price_list_id = 'may' where company_id = $1", [co1]));
 await as(A, () => db.query("delete from public.price_lists where id = 'esp' and company_id = $1", [co1]));
 ok((await as(A, () => db.query("select count(*)::int n from public.price_lists where company_id = $1", [co1]))).rows[0].n === 1, "se puede borrar una lista usada en pedidos viejos");
+
+// --- Equipo e invitaciones (migración 3) ---
+const q1 = async (user, sql, params) => (await as(user, () => db.query(sql, params))).rows[0];
+const tokF = (await q1(A, "select public.invitar_miembro($1, ' F@uno.com ', 'deposito') t", [co1])).t;
+const tokG = (await q1(A, "select public.invitar_miembro($1, 'g@uno.com', 'chofer') t", [co1])).t;
+ok(tokF.length >= 32, "el dueño genera un enlace de invitación");
+ok(await fails(F, "select public.invitar_miembro($1, 'x@x.com', 'dueno')", [co1]), "solo el dueño invita");
+ok(await fails(B, "select public.invitar_miembro($1, 'x@x.com', 'dueno')", [co1]), "nadie invita a otra distribuidora");
+const vi = await q1(null, "select * from public.ver_invitacion($1)", [tokF]);
+ok(vi.company_name === "Distribuidora Uno" && vi.role === "deposito" && vi.vigente, "quien recibe el enlace ve a qué lo invitan, sin cuenta");
+ok((await errOf(D, "select public.aceptar_invitacion($1)", [tokF])).includes("f@uno.com"), "la invitación es para un email: otro no la puede usar");
+ok(await fails(E, "select public.aceptar_invitacion($1)", [tokF]), "una sesión anónima no acepta invitaciones");
+ok((await q1(F, "select public.aceptar_invitacion($1) c", [tokF])).c === co1, "el invitado se suma al equipo");
+await q1(G, "select public.aceptar_invitacion($1) c", [tokG]);
+ok(await fails(D, "select public.aceptar_invitacion($1)", [tokG]), "una invitación usada no sirve de nuevo");
+ok(await fails(A, "select public.invitar_miembro($1, 'f@uno.com', 'chofer')", [co1]), "no se invita a alguien que ya está");
+const team = (await as(A, () => db.query("select * from public.equipo($1)", [co1]))).rows;
+ok(team.length === 3 && team[0].role === "dueno" && team.some((m) => m.email === "f@uno.com" && m.role === "deposito"), "el equipo se lista con emails y roles");
+ok(await fails(B, "select * from public.equipo($1)", [co1]), "otra distribuidora no ve el equipo");
+ok((await as(F, () => db.query("select count(*)::int n from public.invitations"))).rows[0].n === 0, "solo el dueño ve las invitaciones");
+
+// --- Permisos por rol ---
+ok(await fails(A, "update public.company_members set role = 'administracion' where company_id = $1 and user_id = $2", [co1, A]), "el único dueño no se puede sacar el rol");
+ok(await fails(A, "delete from public.company_members where company_id = $1 and user_id = $2", [co1, A]), "el único dueño no se puede ir");
+ok(await fails(F, "update public.products set price = 1 where company_id = $1 and id = 'p1'", [co1]), "depósito no cambia precios");
+const stk = await as(F, () => db.query("update public.products set stock = 40, reserved = 2 where company_id = $1 and id = 'p1'", [co1]));
+ok(stk.affectedRows === 1, "depósito sí cambia el stock");
+ok(await fails(F, "insert into public.clients (id, company_id, name, price_list_id) values ('kx', $1, 'X', 'may')", [co1]), "depósito no crea clientes");
+ok((await as(F, () => db.query("update public.clients set name = 'X' where company_id = $1", [co1]))).affectedRows === 0, "depósito no edita clientes");
+const oid = (await q1(A, "insert into public.orders (id, company_id, number, client_id, channel, status, price_list_id) values ('rol1', $1, 0, 'k1', 'telefono', 'confirmado', 'may') returning id", [co1])).id;
+ok(!(await errOf(F, "update public.orders set status = 'en_preparacion' where company_id = $1 and id = $2", [co1, oid])), "depósito pasa pedidos a preparación");
+ok(await fails(F, "update public.orders set status = 'cancelado' where company_id = $1 and id = $2", [co1, oid]), "depósito no cancela pedidos");
+ok(await fails(F, "update public.orders set discount_pct = 50 where company_id = $1 and id = $2", [co1, oid]), "depósito no cambia descuentos");
+ok(!(await errOf(G, "update public.orders set status = 'entregado', delivered_at = now() where company_id = $1 and id = $2", [co1, oid])), "el chofer marca entregado");
+ok(!(await errOf(G, "insert into public.payments (company_id, client_id, amount, method) values ($1, 'k1', 100, 'efectivo')", [co1])), "el chofer registra cobros");
+ok(await fails(F, "insert into public.payments (company_id, client_id, amount, method) values ($1, 'k1', 100, 'efectivo')", [co1]), "depósito no registra cobros");
+ok((await as(G, () => db.query("update public.companies set settings = '{}' where id = $1", [co1]))).affectedRows === 0, "el chofer no cambia la configuración");
+
+// --- guardar_cambios (migración 4) ---
+const save = async (user, ops, known = null) => (await q1(user, "select public.guardar_cambios($1, $2::jsonb, $3) r", [co1, JSON.stringify(ops), known])).r;
+const dv0 = (await q1(A, "select data_version from public.companies where id = $1", [co1])).data_version;
+const r1 = await save(A, [
+  { t: "categories", op: "insert", rows: [{ id: "bebidas", name: "Bebidas" }] },
+  { t: "products", op: "insert", rows: [{ id: "p9", sku: "SKU9", name: "Agua", brand: "", category_id: "bebidas", description: "", size: "", base_unit: "unidad",
+      presentations: [{ id: "u", name: "Unidad", factor: 1, discountPct: 0 }], price: 500, cost: 300, stock: 10, reserved: 0, min_stock: 2, active: true,
+      image_url: null, keywords: ["agua", "mineral"], created_at: "2026-11-30T10:00:00.000Z", updated_at: "2026-11-30T10:00:00.000Z", company_id: co2 }] },
+  { t: "orders", op: "insert", rows: [{ id: "g1", number: 1, client_id: "k1", channel: "telefono", status: "confirmado", discount_pct: 0, notes: "", stock_state: "none",
+      price_list_id: "may", attachments: [], history: [], created_at: "2026-11-30T10:00:00.000Z", updated_at: "2026-11-30T10:00:00.000Z", delivery_date: "2026-12-02" }] },
+  { t: "order_items", op: "insert", rows: [{ id: "gi1", order_id: "g1", position: 0, product_id: "p9", presentation_id: "u", quantity: 2, unit_price: 450, list_price: 450,
+      unit_cost: 300, product_name: "Agua", presentation_name: "Unidad", factor: 1, sku: "SKU9" }] },
+  { t: "audit_log", op: "insert", rows: [{ id: "au1", at: "2026-11-30T10:00:00.000Z", entity: "pedido", action: "alta", description: "x" }] },
+], dv0);
+const p9 = await q1(A, "select company_id, keywords, rev from public.products where id = 'p9'");
+ok(p9.company_id === co1 && p9.keywords.join() === "agua,mineral" && r1.revs.products.p9 === 0, "guardar_cambios crea filas (siempre en la distribuidora propia)");
+ok(r1.numbers.g1 > 1004 && r1.next_order_number === r1.numbers.g1 + 1, "guardar_cambios asigna el número de pedido y lo devuelve");
+ok(Number(r1.data_version) === Number(dv0) + 1 && r1.others_changed === false, "guardar_cambios avisa el cambio al resto del equipo");
+const r2 = await save(A, [{ t: "products", op: "update", rows: [{ id: "p9", price: 550, rev: 0 }] }]);
+ok(r2.revs.products.p9 === 1 && Number((await q1(A, "select price from public.products where id = 'p9'")).price) === 550, "modificar sube la versión");
+const conflict = await errOf(A, "select public.guardar_cambios($1, $2::jsonb)", [co1, JSON.stringify([
+  { t: "categories", op: "insert", rows: [{ id: "zz", name: "No debería quedar" }] },
+  { t: "products", op: "update", rows: [{ id: "p9", price: 999, rev: 0 }] },
+])]);
+ok(conflict.includes("conflicto"), "con una versión vieja se rechaza (no se pisa el cambio de otro)");
+ok((await q1(A, "select count(*)::int n from public.categories where id = 'zz'")).n === 0 && Number((await q1(A, "select price from public.products where id = 'p9'")).price) === 550, "y no se guarda nada de esa acción (todo o nada)");
+ok((await errOf(A, "select public.guardar_cambios($1, $2::jsonb)", [co1, JSON.stringify([{ t: "products", op: "delete", rows: [{ id: "p9", rev: 0 }] }])])).includes("conflicto"), "borrar algo que otro cambió también se frena");
+ok((await errOf(F, "select public.guardar_cambios($1, $2::jsonb)", [co1, JSON.stringify([{ t: "clients", op: "insert", rows: [{ id: "kz", name: "Z", price_list_id: "may" }] }])])).includes("rol"), "guardar_cambios respeta el rol");
+ok((await errOf(F, "select public.guardar_cambios($1, $2::jsonb)", [co1, JSON.stringify([{ t: "products", op: "update", rows: [{ id: "p9", price: 1, rev: 1 }] }])])).includes("stock"), "depósito tampoco cambia precios por guardar_cambios");
+const r3 = await save(F, [{ t: "products", op: "update", rows: [{ id: "p9", stock: 8, rev: 1 }] }, { t: "inventory_movements", op: "insert", rows: [{ id: "mv1", at: "2026-11-30T10:00:00.000Z", product_id: "p9", type: "egreso", quantity: -2, stock_after: 8, reserved_after: 0 }] }]);
+ok(r3.revs.products.p9 === 2, "depósito guarda stock y movimientos");
+ok((await errOf(B, "select public.guardar_cambios($1, '[]'::jsonb)", [co1])).length > 0, "otra distribuidora no puede usar guardar_cambios sobre la 1");
+const r4 = await save(A, [{ t: "companies", op: "update", rows: [{ settings: { businessName: "Distribuidora Uno SA" }, name: "Distribuidora Uno SA", rev: 0 }] }]);
+ok(r4.revs.companies[co1] === 1, "guardar la configuración con versión");
+ok((await errOf(A, "select public.guardar_cambios($1, $2::jsonb)", [co1, JSON.stringify([{ t: "companies", op: "update", rows: [{ settings: {}, name: "X", rev: 0 }] }])])).includes("conflicto"), "configuración vieja no pisa la nueva");
+await as(E, () => db.query(`select * from public.portal_crear_pedido($1, 'k2', '[{"product_id":"p1","presentation_id":"u","quantity":1}]')`, [co1]));
+const r5 = await save(A, [{ t: "audit_log", op: "insert", rows: [{ id: "au2", at: "2026-11-30T10:00:00.000Z", entity: "pedido", action: "x", description: "y" }] }], r4.data_version);
+ok(r5.others_changed === true, "un pedido del portal en el medio se detecta (para recargar)");
+await save(A, [
+  { t: "orders", op: "update", rows: [{ id: "g1", status: "cancelado", rev: 0 }] },
+  { t: "order_items", op: "delete", rows: [{ id: "gi1" }] },
+  { t: "price_list_prices", op: "insert", rows: [{ price_list_id: "may", product_id: "p9", price: 400 }] },
+  { t: "price_list_prices", op: "update", rows: [{ price_list_id: "may", product_id: "p9", price: 420 }] },
+]);
+ok(Number((await q1(A, "select price from public.price_list_prices where product_id = 'p9'")).price) === 420 && (await q1(A, "select count(*)::int n from public.order_items where order_id = 'g1'")).n === 0, "ítems y precios por lista se guardan y borran");
+ok(!(await errOf(A, "insert into public.products (id, company_id, sku, name, category_id) values ('old', $1, 'OLD', 'Old', 'cat') on conflict (company_id, id) do update set name = excluded.name", [co1])), "el guardado anterior (upsert directo) sigue funcionando");
+ok(!(await errOf(A, "select public.cortar_acceso_portal($1, 'k2', $2)", [co1, "n".repeat(40)])) && (await q1(A, "select count(*)::int n from public.client_members where company_id = $1 and client_id = 'k2'", [co1])).n === 0, "cortar el acceso de un comercio");
+ok(await fails(F, "select public.cortar_acceso_portal($1, 'k1', $2)", [co1, "m".repeat(40)]), "depósito no corta accesos");
+
+// Borrar una distribuidora entera no choca con "al menos un dueño".
+await db.exec(`delete from public.companies where id = '${co2}'`);
+ok((await db.query("select count(*)::int n from public.company_members where company_id = $1", [co2])).rows[0].n === 0, "se puede borrar una distribuidora entera");
+
+// --- Archivos (migración 5) ---
+const coA = (await db.query("select id from public.companies where slug = 'uno'")).rows[0].id;
+const up = (user, bucket, name) => errOf(user, "insert into storage.objects (bucket_id, name) values ($1, $2)", [bucket, name]);
+ok(!(await up(A, "productos", `${coA}/p1-abc.jpg`)), "administración sube fotos de sus productos");
+ok(!!(await up(F, "productos", `${coA}/p1-def.jpg`)), "depósito no sube fotos de productos");
+ok(!!(await up(B, "productos", `${coA}/p1-ghi.jpg`)), "nadie sube fotos a otra distribuidora");
+ok(!!(await up(A, "productos", "no-es-un-uuid/x.jpg")), "una ruta mal formada se rechaza sin error de la base");
+ok(!(await up(G, "adjuntos", `${coA}/remito.jpg`)), "el chofer adjunta la foto del remito");
+ok((await as(B, () => db.query("select count(*)::int n from storage.objects where bucket_id = 'adjuntos'"))).rows[0].n === 0, "otra distribuidora no ve los adjuntos");
+ok((await as(E, () => db.query("select count(*)::int n from storage.objects"))).rows[0].n === 0, "un comercio no ve los adjuntos");
+ok((await as(F, () => db.query("delete from storage.objects where bucket_id = 'adjuntos'"))).affectedRows === 0, "depósito no borra adjuntos");
 
 console.log(`\n${pass} ok, ${fail} con error`);
 process.exit(fail ? 1 : 0);

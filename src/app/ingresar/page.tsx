@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Building2, ChevronRight, Database, LogOut, Sparkles } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, Database, LogOut, Sparkles, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Field, Input, cx } from "@/components/ui/primitives";
@@ -8,6 +8,24 @@ import { createEmptyDatabase, createSeedDatabase } from "@/lib/data/seed";
 import { myCompanies, uploadInitial, type Membership } from "@/lib/cloud/repository";
 import { BASE_PATH, CLOUD_ENABLED, absoluteUrl, cloudError, enterCloud, supabase } from "@/lib/cloud/supabase";
 import { norm } from "@/lib/utils/id";
+import { ROLE_LABEL as ROLE_NAME, type Role } from "@/lib/cloud/roles";
+
+/** Invitación pendiente: se guarda para que sobreviva a la confirmación del email. */
+const INVITE_KEY = "dc-invitacion";
+
+interface InviteInfo {
+  company_name: string;
+  email: string;
+  role: Role;
+  vigente: boolean;
+}
+
+function readInviteToken(): string | null {
+  if (typeof window === "undefined") return null;
+  const fromUrl = new URLSearchParams(window.location.search).get("invitacion");
+  if (fromUrl) window.localStorage.setItem(INVITE_KEY, fromUrl);
+  return fromUrl || window.localStorage.getItem(INVITE_KEY);
+}
 
 type Stage = "cargando" | "ingreso" | "confirmar" | "elegir" | "crear";
 
@@ -34,9 +52,41 @@ export default function Ingresar() {
   const [companies, setCompanies] = useState<Membership[]>([]);
   const [name, setName] = useState("");
   const [sample, setSample] = useState(true);
+  const [inviteToken] = useState(readInviteToken);
+  const [invite, setInvite] = useState<InviteInfo | null>(null);
 
-  /** Con sesión: va directo al panel si tiene una sola distribuidora. */
+  // Qué invitación trae el enlace (se puede ver sin cuenta).
+  useEffect(() => {
+    if (!CLOUD_ENABLED || !inviteToken) return;
+    supabase()
+      .rpc("ver_invitacion", { p_token: inviteToken })
+      .then(({ data }) => {
+        const info = (data as InviteInfo[] | null)?.[0];
+        if (!info || !info.vigente) {
+          window.localStorage.removeItem(INVITE_KEY);
+          if (info) setError("Esta invitación ya se usó o venció. Pedile una nueva al dueño de la distribuidora.");
+          return;
+        }
+        setInvite(info);
+        setEmail((e) => e || info.email);
+        setCreating(true);
+      });
+  }, [inviteToken]);
+
+  /** Con sesión: acepta la invitación pendiente, o va directo al panel si tiene una sola distribuidora. */
   const afterLogin = useCallback(async () => {
+    const pendingInvite = window.localStorage.getItem(INVITE_KEY);
+    if (pendingInvite) {
+      const { data, error } = await supabase().rpc("aceptar_invitacion", { p_token: pendingInvite });
+      if (!error) {
+        window.localStorage.removeItem(INVITE_KEY);
+        goToPanel(data as string);
+        return;
+      }
+      // Con otro email no se borra: puede salir e ingresar con el correcto.
+      if (!/ingresá con ese email/.test(error.message)) window.localStorage.removeItem(INVITE_KEY);
+      setError(cloudError(error));
+    }
     const list = await myCompanies();
     setCompanies(list);
     if (list.length === 1) goToPanel(list[0].companyId);
@@ -71,7 +121,8 @@ export default function Ingresar() {
     try {
       const sb = supabase();
       if (creating) {
-        const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: absoluteUrl("/ingresar/") } });
+        const back = inviteToken ? `/ingresar/?invitacion=${inviteToken}` : "/ingresar/";
+        const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: absoluteUrl(back) } });
         if (error) throw error;
         if (!data.session) {
           setStage("confirmar");
@@ -139,7 +190,16 @@ export default function Ingresar() {
           </div>
         </div>
 
-        <div className="mt-8 rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
+        {invite && (stage === "ingreso" || stage === "confirmar") && (
+          <div className="mt-8 flex gap-3 rounded-xl border border-accent-line bg-accent-soft px-4 py-3 text-[13px] text-ink-2">
+            <UserPlus className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <p>
+              Te invitaron al equipo de <b className="text-ink">{invite.company_name}</b> como <b className="text-ink">{ROLE_NAME[invite.role]}</b>. Creá tu cuenta (o ingresá si ya
+              tenés) con <b className="text-ink">{invite.email}</b>.
+            </p>
+          </div>
+        )}
+        <div className={cx("rounded-xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]", invite && (stage === "ingreso" || stage === "confirmar") ? "mt-4" : "mt-8")}>
           {!CLOUD_ENABLED ? (
             <div className="space-y-3 text-sm">
               <p className="font-medium">El ingreso con cuenta todavía no está habilitado en esta publicación.</p>
@@ -195,6 +255,7 @@ export default function Ingresar() {
             </form>
           ) : stage === "elegir" ? (
             <div>
+              {error && <p className="mb-3 rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{error}</p>}
               <p className="mb-3 text-sm font-medium">¿Con qué distribuidora querés trabajar?</p>
               <ul className="overflow-hidden rounded-lg border border-line">
                 {companies.map((c) => (

@@ -102,6 +102,8 @@ export function portalInviteUrl(token: string) {
 
 /** Mensaje legible para errores de Supabase. */
 export function cloudError(e: unknown): string {
+  const code = e && typeof e === "object" && "code" in e ? String((e as { code: unknown }).code) : "";
+  if (code === "DI409") return "Otra persona cambió estos datos al mismo tiempo";
   const m = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
   if (/Invalid login credentials/i.test(m)) return "Email o contraseña incorrectos";
   if (/Email not confirmed/i.test(m)) return "Todavía no confirmaste tu email: revisá tu casilla";
@@ -109,6 +111,7 @@ export function cloudError(e: unknown): string {
   if (/Password should be at least/i.test(m)) return "La contraseña tiene que tener al menos 6 caracteres";
   if (/rate limit/i.test(m)) return "Demasiados intentos seguidos: esperá unos minutos";
   if (/Failed to fetch|NetworkError/i.test(m)) return "Sin conexión con el servidor: revisá internet e intentá de nuevo";
+  if (code === "42501" || /row-level security/i.test(m)) return /^Tu rol/.test(m) ? m : "Tu rol no permite hacer este cambio";
   if (/Anonymous sign-ins are disabled/i.test(m)) return "El acceso por enlace todavía no está habilitado";
   return m;
 }

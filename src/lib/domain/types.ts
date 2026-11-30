@@ -143,7 +143,10 @@ export interface Attachment {
   name: string;
   type: string;
   size: number;
+  /** Contenido en la demo (en el navegador). Con cuenta queda vacío y se usa `path`. */
   dataUrl: string;
+  /** Ruta en Supabase Storage (bucket "adjuntos"), con cuenta. */
+  path?: string;
   addedAt: ISODate;
 }
 

@@ -8,7 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createSeedDatabase } from "../src/lib/data/seed.ts";
-import { TABLES, dbFromRows, diffRows, emptyRows, rowsFromDb, settingsForCloud, type CompanyRow, type Row, type Rows, type Table } from "../src/lib/cloud/mapping.ts";
+import { TABLES, applySavedRevs, buildSaveOps, dbFromRows, diffRows, emptyRows, rowsFromDb, settingsForCloud, type CompanyRow, type Revs, type Row, type Rows, type SaveResult } from "../src/lib/cloud/mapping.ts";
 import { changeStatus, createOrder } from "../src/lib/services/orders.ts";
 import { registerPayment } from "../src/lib/services/accounts.ts";
 import { deleteProduct } from "../src/lib/services/catalog.ts";
@@ -34,6 +34,14 @@ await pg.exec(`
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+
+  -- Lo mínimo de Supabase Storage para probar las reglas de archivos.
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text not null, owner uuid default auth.uid());
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
 `);
 const dir = "supabase/migrations";
 for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) await pg.exec(readFileSync(join(dir, f), "utf8"));
@@ -44,32 +52,17 @@ await pg.exec(`select set_config('request.jwt.claim.sub', '${OWNER}', false); se
 
 const companyId = (await pg.query<{ id: string }>("select public.crear_distribuidora('Distribuidora de Prueba', 'prueba') as id")).rows[0].id;
 
-const PK: Record<Table, string[]> = Object.fromEntries(TABLES.map((t) => [t, t === "price_list_prices" ? ["company_id", "price_list_id", "product_id"] : ["company_id", "id"]])) as Record<Table, string[]>;
+/** Versiones conocidas y data_version, como las lleva el panel. */
+let revs: Revs = {};
+let known: number | null = null;
 
-/** Lo mismo que hace el repositorio con supabase-js: upsert por clave primaria y delete por clave. */
-async function apply(prev: Rows, next: Rows) {
-  const diffs = diffRows(prev, next);
-  for (const d of [...diffs].reverse()) {
-    for (const key of d.deletes) {
-      if (d.table === "price_list_prices") {
-        const [l, p] = key.split("|");
-        await pg.query(`delete from public.price_list_prices where company_id = $1 and price_list_id = $2 and product_id = $3`, [companyId, l, p]);
-      } else await pg.query(`delete from public.${d.table} where company_id = $1 and id = $2`, [companyId, key]);
-    }
-  }
-  for (const d of diffs) {
-    if (!d.upserts.length) continue;
-    const cols = Object.keys(d.upserts[0]);
-    const set = cols.filter((c) => !PK[d.table].includes(c)).map((c) => `${c} = excluded.${c}`).join(", ");
-    const conflict = d.table === "audit_log" ? "do nothing" : `do update set ${set}`;
-    const rows = d.table === "orders" ? [...d.upserts].sort((a, b) => Number(a.number) - Number(b.number)) : d.upserts;
-    await pg.query(
-      `insert into public.${d.table} (${cols.join(",")}) select ${cols.join(",")} from jsonb_populate_recordset(null::public.${d.table}, $1::jsonb)
-       on conflict (${PK[d.table].join(",")}) ${conflict}`,
-      [JSON.stringify(rows)],
-    );
-  }
-  return diffs;
+/** Lo mismo que hace el panel: un solo guardar_cambios con lo que cambió (todo o nada). */
+async function apply(prev: Rows, next: Rows, useRevs = revs) {
+  const ops = buildSaveOps(companyId, prev, next, seed.settings, seed.settings, useRevs);
+  const r = (await pg.query<{ r: SaveResult }>("select public.guardar_cambios($1, $2::jsonb, $3) r", [companyId, JSON.stringify(ops), known])).rows[0].r;
+  revs = applySavedRevs(useRevs, r);
+  known = Number(r.data_version);
+  return diffRows(prev, next);
 }
 
 /** Lee todo como lo devuelve la API (JSON). */
@@ -172,6 +165,26 @@ otherDb.orders.unshift({ ...dup2, id: "ord_otro_usuario" });
 await apply(rowsFromDb(edited, companyId), rowsFromDb(otherDb, companyId));
 const nums = (await pg.query<{ number: number }>("select number from public.orders where company_id = $1 and id in ($2, 'ord_otro_usuario') order by number", [companyId, dup.id])).rows.map((r) => r.number);
 ok(nums.length === 2 && nums[0] !== nums[1], `la base les asigna números distintos (${nums.join(" y ")})`);
+
+console.log("\nDos personas editan lo mismo");
+const base = rowsFromDb(otherDb, companyId);
+const staleRevs = { ...revs };
+const mine = structuredClone(otherDb);
+mine.orders.find((o) => o.id === order.id)!.notes = "Cambio de la persona 1";
+await apply(base, rowsFromDb(mine, companyId));
+const theirs = structuredClone(otherDb);
+theirs.orders.find((o) => o.id === order.id)!.notes = "Cambio de la persona 2";
+theirs.categories.push({ id: "cat_nueva", name: "No debería quedar" });
+let rejected = "";
+try {
+  await apply(base, rowsFromDb(theirs, companyId), staleRevs);
+} catch (e) {
+  rejected = (e as Error).message;
+}
+const notes = (await pg.query<{ notes: string }>("select notes from public.orders where company_id = $1 and id = $2", [companyId, order.id])).rows[0].notes;
+const cat = (await pg.query<{ n: number }>("select count(*)::int n from public.categories where company_id = $1 and id = 'cat_nueva'", [companyId])).rows[0].n;
+ok(rejected.includes("conflicto") && notes === "Cambio de la persona 1", "el segundo cambio se frena y no pisa al primero");
+ok(cat === 0, "de la acción rechazada no se guarda nada (todo o nada)");
 
 console.log(failed ? `\n${failed} prueba(s) fallaron` : "\nTodas las pruebas de sincronización pasaron");
 process.exit(failed ? 1 : 0);

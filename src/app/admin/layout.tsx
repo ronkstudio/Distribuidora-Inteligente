@@ -28,6 +28,7 @@ import { cx } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 import { useCloud, useDb } from "@/lib/store/StoreProvider";
 import { CLOUD_ENABLED, leaveDemo } from "@/lib/cloud/supabase";
+import { ROLE_LABEL, canSee } from "@/lib/cloud/roles";
 import { stockLevel } from "@/lib/services/inventory";
 import { orderCode } from "@/lib/utils/format";
 
@@ -45,7 +46,14 @@ const NAV: { href: string; label: string; icon: React.ComponentType<{ className?
   { href: "/admin/configuracion", label: "Configuración", icon: Settings },
 ];
 
-const ROLE_LABEL = { dueno: "Dueño", administracion: "Administración", deposito: "Depósito", chofer: "Chofer" } as const;
+/** Cada ítem con el grupo al que pertenece (el título se muestra en el primero visible). */
+const NAV_GROUPED = NAV.reduce<{ items: ((typeof NAV)[number] & { section?: string })[]; current?: string }>(
+  (acc, n) => {
+    const current = n.group ?? acc.current;
+    return { items: [...acc.items, { ...n, section: current }], current };
+  },
+  { items: [] },
+).items;
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -63,13 +71,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
       <nav className="scroll-thin flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Navegación principal">
-        {NAV.map((n) => {
+        {NAV_GROUPED.filter((n) => canSee(cloud?.role, n.href)).map((n, i, list) => {
           const here = pathname.replace(/\/$/, ""); // con trailingSlash la ruta termina en "/"
           const active = n.exact ? here === n.href : here.startsWith(n.href);
           const count = n.badge === "orders" ? pending : n.badge === "stock" ? stockAlerts : 0;
           return (
             <div key={n.href}>
-            {n.group && <p className="px-3 pt-4 pb-1 text-[10px] font-semibold tracking-wider text-white/35 uppercase">{n.group}</p>}
+            {n.section && n.section !== list[i - 1]?.section && <p className="px-3 pt-4 pb-1 text-[10px] font-semibold tracking-wider text-white/35 uppercase">{n.group}</p>}
             <Link
               href={n.href}
               onClick={onNavigate}
@@ -211,7 +219,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {!cloud && CLOUD_ENABLED && <DemoModeBanner />}
           {!cloud && <DemoUpdateBanner />}
-          {children}
+          {canSee(cloud?.role, pathname) ? (
+            children
+          ) : (
+            <div className="mx-auto mt-16 max-w-md rounded-xl border border-line bg-surface p-6 text-center">
+              <p className="font-semibold">Esta sección no es para tu rol</p>
+              <p className="mt-1 text-sm text-ink-3">Tu rol es {ROLE_LABEL[cloud!.role]}. Si necesitás entrar, pedíselo al dueño de la distribuidora.</p>
+              <Link href="/admin" className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">
+                Ir al inicio
+              </Link>
+            </div>
+          )}
         </div>
       </main>
     </div>

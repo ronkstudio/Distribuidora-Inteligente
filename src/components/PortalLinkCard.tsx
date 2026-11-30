@@ -68,7 +68,8 @@ export function PortalLinkCard({ client }: { client: Client }) {
     try {
       const token = newPortalToken();
       await revokePortalAccess(cloud.companyId, client.id, token);
-      setToken(token, "se cortó el acceso al portal y se creó un enlace nuevo");
+      await cloud.reload();
+      mutate((d) => logAudit(d, "cliente", "modificacion", `${client.name}: se cortó el acceso al portal y se creó un enlace nuevo`, client.id));
       setDevices(0);
       toast.success("Acceso cortado. Ya podés mandar el enlace nuevo.");
     } catch (e) {

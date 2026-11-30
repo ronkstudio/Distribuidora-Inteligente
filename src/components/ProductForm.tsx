@@ -6,6 +6,9 @@ import type { Product } from "@/lib/domain/types";
 import { addCategory, createProduct, newPresentation, updateProduct, validateProduct, type ProductInput } from "@/lib/services/catalog";
 import { useStore } from "@/lib/store/StoreProvider";
 import { resizeImage } from "@/lib/utils/files";
+import { uploadProductImage } from "@/lib/cloud/storage";
+import { cloudError } from "@/lib/cloud/supabase";
+import { useToast } from "./ui/Toast";
 import { fmtMoney } from "@/lib/utils/format";
 import { ProductThumb } from "./domain";
 import { Modal } from "./ui/Modal";
@@ -31,7 +34,8 @@ function emptyInput(categoryId: string): ProductInput {
 }
 
 export function ProductForm({ open, onClose, product }: { open: boolean; onClose: () => void; product?: Product }) {
-  const { db, mutate } = useStore();
+  const { db, mutate, cloud } = useStore();
+  const toast = useToast();
   const [v, setV] = useState<ProductInput>(() =>
     product
       ? {
@@ -105,7 +109,14 @@ export function ProductForm({ open, onClose, product }: { open: boolean; onClose
               className="hidden"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) set("image", await resizeImage(f, 480, 0.8));
+                if (!f) return;
+                const small = await resizeImage(f, 480, 0.8);
+                if (!cloud) return set("image", small);
+                try {
+                  set("image", await uploadProductImage(cloud.companyId, small));
+                } catch (err) {
+                  toast.error(`No se pudo subir la foto: ${cloudError(err)}`);
+                }
               }}
             />
           </div>

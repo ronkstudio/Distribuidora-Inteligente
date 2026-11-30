@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import type { Database, Settings } from "../domain/types.ts";
 import { LocalStorageRepository, type DataRepository } from "../data/repository.ts";
 import { useToast } from "@/components/ui/Toast";
-import { rowsFromDb, type Rows } from "../cloud/mapping.ts";
-import { fetchChangedOrders, loadCompany, myCompanies, pushChanges, type Membership } from "../cloud/repository.ts";
+import { applySavedRevs, rowsFromDb, type Revs, type Rows } from "../cloud/mapping.ts";
+import { fetchDataVersion, loadCompany, myCompanies, saveChanges, type Membership } from "../cloud/repository.ts";
 import { cloudError, savedCompany, supabase, enterCloud } from "../cloud/supabase.ts";
 
 /** Datos de la cuenta cuando el panel trabaja contra Supabase. */
@@ -18,6 +18,8 @@ export interface CloudInfo {
   /** Cambios todavía no confirmados por el servidor. */
   pending: number;
   signOut: () => Promise<void>;
+  /** Vuelve a leer todo del servidor. */
+  reload: () => Promise<void>;
 }
 
 interface StoreCtx {
@@ -128,19 +130,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 /* =============================== Nube (Supabase) =============================== */
 
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 20_000;
 
 export function CloudStoreProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const [db, setDb] = useState<Database | null>(null);
-  const [info, setInfo] = useState<Omit<CloudInfo, "pending" | "signOut"> | null>(null);
+  const [info, setInfo] = useState<Omit<CloudInfo, "pending" | "signOut" | "reload"> | null>(null);
   const [pending, setPending] = useState(0);
   const [fatal, setFatal] = useState<string | null>(null);
   const dbRef = useRef<Database | null>(null);
-  const snapshot = useRef<{ rows: Rows; settings: Settings } | null>(null);
+  /** Última foto confirmada por el servidor, con la versión de cada fila. */
+  const snapshot = useRef<{ rows: Rows; settings: Settings; revs: Revs } | null>(null);
+  /** data_version de la distribuidora que refleja la pantalla. */
+  const versionRef = useRef<number | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pendingRef = useRef(0);
+  /** Sube cuando falla un guardado: los cambios encolados antes de recargar se descartan. */
+  const generation = useRef(0);
   const companyRef = useRef<string | null>(null);
 
   const setBoth = useCallback((next: Database) => {
@@ -151,9 +158,10 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
   const reload = useCallback(async () => {
     const cid = companyRef.current;
     if (!cid) return;
-    const { db: fresh, rows } = await loadCompany(cid);
-    snapshot.current = { rows, settings: structuredClone(fresh.settings) };
-    setBoth(fresh);
+    const fresh = await loadCompany(cid);
+    snapshot.current = { rows: fresh.rows, settings: structuredClone(fresh.db.settings), revs: fresh.revs };
+    versionRef.current = fresh.dataVersion;
+    setBoth(fresh.db);
   }, [setBoth]);
 
   // Sesión, distribuidora y carga inicial.
@@ -176,11 +184,12 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
         }
         enterCloud(chosen.companyId);
         companyRef.current = chosen.companyId;
-        const { db: loaded, rows } = await loadCompany(chosen.companyId);
+        const loaded = await loadCompany(chosen.companyId);
         if (cancelled) return;
-        snapshot.current = { rows, settings: structuredClone(loaded.settings) };
+        snapshot.current = { rows: loaded.rows, settings: structuredClone(loaded.db.settings), revs: loaded.revs };
+        versionRef.current = loaded.dataVersion;
         setInfo({ companyId: chosen.companyId, companyName: chosen.companyName, role: chosen.role, email: user.email ?? "" });
-        setBoth(loaded);
+        setBoth(loaded.db);
       } catch (e) {
         if (!cancelled) setFatal(cloudError(e));
       }
@@ -190,33 +199,53 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
     };
   }, [router, setBoth]);
 
-  /** Envía al servidor lo que cambió respecto de la última foto guardada. */
+  /** Envía al servidor lo que cambió respecto de la última foto guardada, todo junto. */
   const flush = useCallback(
     (draft: Database) => {
+      const gen = generation.current;
       pendingRef.current++;
       setPending(pendingRef.current);
       queue.current = queue.current.then(async () => {
         const cid = companyRef.current;
         const snap = snapshot.current;
-        if (!cid || !snap) return;
-        const next = rowsFromDb(draft, cid);
         try {
-          const res = await pushChanges(cid, snap.rows, next, snap.settings, draft.settings);
-          snapshot.current = { rows: next, settings: structuredClone(draft.settings) };
-          if (res.renumbered.length || (res.nextOrderNumber && dbRef.current && res.nextOrderNumber > dbRef.current.settings.orders.nextOrderNumber)) {
-            // Otra persona (o el portal) usó el número propuesto: se toma el que asignó la base.
-            const patched = structuredClone(dbRef.current!);
-            for (const r of res.renumbered) {
-              const o = patched.orders.find((x) => x.id === r.id);
-              if (o) o.number = r.number;
+          // Un guardado anterior falló y se recargó: este cambio se armó sobre datos viejos.
+          if (gen !== generation.current || !cid || !snap) return;
+          const next = rowsFromDb(draft, cid);
+          const res = await saveChanges(cid, snap.rows, next, snap.settings, draft.settings, snap.revs, versionRef.current);
+          if (!res) return;
+          snapshot.current = { rows: next, settings: structuredClone(draft.settings), revs: applySavedRevs(snap.revs, res) };
+          versionRef.current = Number(res.data_version);
+
+          // La base asigna el número definitivo de los pedidos nuevos.
+          const cur = dbRef.current!;
+          const renumbered = Object.entries(res.numbers ?? {}).filter(([id, num]) => cur.orders.find((o) => o.id === id)?.number !== num);
+          if (renumbered.length || res.next_order_number > cur.settings.orders.nextOrderNumber) {
+            const patched = structuredClone(cur);
+            for (const [id, num] of renumbered) {
+              const o = patched.orders.find((x) => x.id === id);
+              if (o) o.number = num;
             }
-            if (res.nextOrderNumber) patched.settings.orders.nextOrderNumber = Math.max(patched.settings.orders.nextOrderNumber, res.nextOrderNumber);
-            snapshot.current = { rows: rowsFromDb(patched, cid), settings: structuredClone(patched.settings) };
+            patched.settings.orders.nextOrderNumber = Math.max(patched.settings.orders.nextOrderNumber, res.next_order_number);
+            const snapOrders = snapshot.current.rows.orders;
+            for (const [id, num] of renumbered) {
+              const r = snapOrders.find((x) => x.id === id);
+              if (r) r.number = num;
+            }
+            snapshot.current.settings.orders.nextOrderNumber = patched.settings.orders.nextOrderNumber;
             setBoth(patched);
-            if (res.renumbered.length) toast.info("Se cargó otro pedido al mismo tiempo: el número de tu pedido se ajustó");
+            if (renumbered.length) toast.info("Se cargó otro pedido al mismo tiempo: el número de tu pedido se ajustó");
           }
+          // Alguien más guardó en el medio: se trae lo nuevo cuando no quede nada por guardar.
+          if (res.others_changed) versionRef.current = -1;
         } catch (e) {
-          toast.error(`No se pudo guardar el último cambio: ${cloudError(e)}. Se recargaron los datos guardados.`);
+          generation.current++;
+          const conflict = (e as { code?: string })?.code === "DI409";
+          toast.error(
+            conflict
+              ? "Otra persona cambió estos datos mientras los editabas. Se cargó la versión actual: revisá y volvé a hacer el cambio."
+              : `No se pudo guardar el último cambio: ${cloudError(e)}. Se recargaron los datos guardados.`,
+          );
           try {
             await reload();
           } catch {
@@ -250,29 +279,24 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
     [flush, setBoth, toast],
   );
 
-  // Pedidos nuevos o cambiados desde el portal: se traen cada 30 s y al volver a la pestaña.
+  // Cambios de otras personas del equipo y pedidos del portal: se mira un solo número
+  // cada 20 s y al volver a la pestaña; si cambió, se recarga todo.
   useEffect(() => {
     if (!info) return;
     let busy = false;
     const refresh = async () => {
-      if (busy || pendingRef.current > 0 || document.visibilityState !== "visible" || !dbRef.current) return;
+      if (busy || pendingRef.current > 0 || document.visibilityState !== "visible") return;
       busy = true;
       try {
-        const { orders, nextOrderNumber } = await fetchChangedOrders(info.companyId, dbRef.current);
-        const cur = dbRef.current;
-        if (pendingRef.current > 0 || !cur) return;
-        const needsNumber = nextOrderNumber !== undefined && nextOrderNumber > cur.settings.orders.nextOrderNumber;
-        if (!orders.length && !needsNumber) return;
-        const next = structuredClone(cur);
-        for (const o of orders) {
-          const i = next.orders.findIndex((x) => x.id === o.id);
-          if (i >= 0) next.orders[i] = o;
-          else next.orders.unshift(o);
-        }
-        next.orders.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.number - a.number));
-        if (needsNumber) next.settings.orders.nextOrderNumber = nextOrderNumber!;
-        snapshot.current = { rows: rowsFromDb(next, info.companyId), settings: structuredClone(next.settings) };
-        setBoth(next);
+        const v = await fetchDataVersion(info.companyId);
+        if (v === versionRef.current || pendingRef.current > 0) return;
+        const gen = generation.current;
+        const fresh = await loadCompany(info.companyId);
+        // Si mientras tanto se empezó a guardar algo, esta lectura ya no sirve.
+        if (pendingRef.current > 0 || gen !== generation.current) return;
+        snapshot.current = { rows: fresh.rows, settings: structuredClone(fresh.db.settings), revs: fresh.revs };
+        versionRef.current = fresh.dataVersion;
+        setBoth(fresh.db);
       } catch {
         /* se reintenta en el próximo ciclo */
       } finally {
@@ -305,11 +329,18 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
     window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/ingresar/`);
   }, []);
 
+  /** Recarga todo desde el servidor (después de una acción que se hizo directo en la base). */
+  const reloadNow = useCallback(async () => {
+    await queue.current;
+    generation.current++;
+    await reload();
+  }, [reload]);
+
   const unavailable = useCallback(() => toast.error("No disponible con datos en la nube"), [toast]);
 
   const value = useMemo(
-    () => (db && info ? { db, mutate, reset: unavailable, restore: unavailable, repo: null, cloud: { ...info, pending, signOut } } : null),
-    [db, info, mutate, unavailable, pending, signOut],
+    () => (db && info ? { db, mutate, reset: unavailable, restore: unavailable, repo: null, cloud: { ...info, pending, signOut, reload: reloadNow } } : null),
+    [db, info, mutate, unavailable, pending, signOut, reloadNow],
   );
 
   if (fatal) {

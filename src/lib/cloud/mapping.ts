@@ -398,3 +398,82 @@ export function diffRows(prev: Rows, next: Rows): Diff[] {
 export function emptyRows(): Rows {
   return Object.fromEntries(TABLES.map((t) => [t, []])) as unknown as Rows;
 }
+
+/* ------------------------------ guardado (guardar_cambios) ------------------------------ */
+
+/** Tablas con versión por fila: al modificarlas o borrarlas se dice qué versión se tenía a la vista. */
+export const VERSIONED: ReadonlySet<Table> = new Set(["categories", "price_lists", "products", "clients", "orders", "payments"]);
+/** Historiales: solo se agregan. */
+const HISTORY: ReadonlySet<Table> = new Set(["inventory_movements", "price_changes", "audit_log"]);
+
+/** Versión conocida de cada fila: clave "tabla|id" (y "companies|<id>" para la configuración). */
+export type Revs = Record<string, number>;
+
+export function revsFromRows(rows: Partial<Record<Table, Row[]>>, company?: { id: string; rev?: number }): Revs {
+  const out: Revs = {};
+  for (const t of VERSIONED) for (const r of rows[t] ?? []) out[`${t}|${r.id}`] = Number(r.rev ?? 0);
+  if (company) out[`companies|${company.id}`] = Number(company.rev ?? 0);
+  return out;
+}
+
+export interface SaveOp {
+  t: Table | "companies";
+  op: "insert" | "update" | "delete";
+  rows: Row[];
+}
+
+export interface SaveResult {
+  revs: Record<string, Record<string, number>>;
+  numbers: Record<string, number>;
+  next_order_number: number;
+  data_version: number;
+  others_changed: boolean;
+}
+
+/**
+ * Arma las operaciones de guardar_cambios a partir de dos fotos: bajas de hijos a padres,
+ * después altas y cambios de padres a hijos. Las modificaciones y bajas llevan la versión
+ * que se tenía a la vista, así la base rechaza si otra persona cambió lo mismo.
+ */
+export function buildSaveOps(companyId: string, prev: Rows, next: Rows, prevSettings: Settings | null, nextSettings: Settings, revs: Revs): SaveOp[] {
+  const diffs = diffRows(prev, next);
+  const ops: SaveOp[] = [];
+  for (const d of [...diffs].reverse()) {
+    if (!d.deletes.length) continue;
+    const rows: Row[] = d.deletes.map((k) => {
+      if (d.table === "price_list_prices") {
+        const [price_list_id, product_id] = k.split("|");
+        return { price_list_id, product_id };
+      }
+      return VERSIONED.has(d.table) ? { id: k, rev: revs[`${d.table}|${k}`] ?? 0 } : { id: k };
+    });
+    ops.push({ t: d.table, op: "delete", rows });
+  }
+  for (const d of diffs) {
+    if (!d.upserts.length) continue;
+    const before = new Set(prev[d.table].map((r) => rowKey(d.table, r)));
+    const inserts: Row[] = [];
+    const updates: Row[] = [];
+    for (const r of d.upserts) {
+      const k = rowKey(d.table, r);
+      if (!before.has(k) || HISTORY.has(d.table)) inserts.push(r);
+      else updates.push(VERSIONED.has(d.table) ? { ...r, rev: revs[`${d.table}|${k}`] ?? 0 } : r);
+    }
+    // Pedidos nuevos en orden de número: así la base respeta la numeración propuesta.
+    if (d.table === "orders") inserts.sort((a, b) => Number(a.number) - Number(b.number));
+    if (updates.length) ops.push({ t: d.table, op: "update", rows: updates });
+    if (inserts.length) ops.push({ t: d.table, op: "insert", rows: inserts });
+  }
+  const s = JSON.stringify(settingsForCloud(nextSettings));
+  if (!prevSettings || s !== JSON.stringify(settingsForCloud(prevSettings))) {
+    ops.push({ t: "companies", op: "update", rows: [{ settings: JSON.parse(s), name: nextSettings.businessName, rev: revs[`companies|${companyId}`] ?? 0 }] });
+  }
+  return ops;
+}
+
+/** Incorpora las versiones nuevas que devolvió el servidor. */
+export function applySavedRevs(revs: Revs, result: Pick<SaveResult, "revs">): Revs {
+  const out = { ...revs };
+  for (const [t, m] of Object.entries(result.revs ?? {})) for (const [id, rev] of Object.entries(m)) out[`${t}|${id}`] = Number(rev);
+  return out;
+}

@@ -3,6 +3,7 @@
 import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { DeliveryZonesCard } from "@/components/DeliveryZonesCard";
+import { TeamCard } from "@/components/TeamCard";
 import { Logo } from "@/components/Logo";
 import { useConfirm } from "@/components/ui/Modal";
 import { Button, Card, CardHeader, DemoNotice, Field, Input, PageHeader, Select, Toggle } from "@/components/ui/primitives";
@@ -281,6 +282,8 @@ export default function SettingsPage() {
             </Button>
           </div>
         </Card>
+
+        {cloud && <TeamCard />}
 
         <Card padded={false} className="xl:col-span-2">
           <CardHeader
