@@ -14,12 +14,13 @@ import { setClientPriceList } from "@/lib/services/catalog";
 import { itemSubtotal, orderTotals } from "@/lib/services/pricing";
 import { clientStats } from "@/lib/services/stats";
 import { useStore } from "@/lib/store/StoreProvider";
+import { PortalLinkCard } from "@/components/PortalLinkCard";
 import { fmtDate, fmtDateTime, fmtMoney, fmtMoney0, fmtRelative, orderCode } from "@/lib/utils/format";
 import { orderHref, portalHref } from "@/lib/routes";
 
 function ClientProfile() {
   const id = useSearchParams().get("id") ?? "";
-  const { db, mutate } = useStore();
+  const { db, mutate, cloud } = useStore();
   const router = useRouter();
   const client = db.clients.find((c) => c.id === id);
   const stats = useMemo(() => (client ? clientStats(db, client.id) : null), [db, client]);
@@ -54,9 +55,11 @@ function ClientProfile() {
           <Button icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(true)}>
             Editar
           </Button>
-          <LinkButton href={portalHref(client.id)} icon={<ExternalLink className="h-4 w-4" />}>
-            Ver su portal
-          </LinkButton>
+          {!cloud && (
+            <LinkButton href={portalHref(client.id)} icon={<ExternalLink className="h-4 w-4" />}>
+              Ver su portal
+            </LinkButton>
+          )}
           <LinkButton href={`/imprimir/?tipo=lista&cliente=${client.id}`} icon={<Printer className="h-4 w-4" />}>
             Su lista de precios
           </LinkButton>
@@ -65,6 +68,12 @@ function ClientProfile() {
           </LinkButton>
         </div>
       </div>
+
+      {cloud && (
+        <div className="mb-6">
+          <PortalLinkCard client={client} />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Pedidos realizados" value={stats.count} sub="Sin contar cancelados" />

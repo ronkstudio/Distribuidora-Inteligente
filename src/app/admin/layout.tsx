@@ -2,10 +2,13 @@
 
 import {
   BarChart3,
+  Cloud,
+  CloudUpload,
   ClipboardList,
   FilePlus2,
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   Settings,
@@ -23,7 +26,7 @@ import { DemoUpdateBanner } from "@/components/DemoUpdateBanner";
 import { Logo } from "@/components/Logo";
 import { cx } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
-import { useDb } from "@/lib/store/StoreProvider";
+import { useCloud, useDb } from "@/lib/store/StoreProvider";
 import { stockLevel } from "@/lib/services/inventory";
 import { orderCode } from "@/lib/utils/format";
 
@@ -41,9 +44,12 @@ const NAV: { href: string; label: string; icon: React.ComponentType<{ className?
   { href: "/admin/configuracion", label: "Configuración", icon: Settings },
 ];
 
+const ROLE_LABEL = { dueno: "Dueño", administracion: "Administración", deposito: "Depósito", chofer: "Chofer" } as const;
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const db = useDb();
+  const cloud = useCloud();
   const pending = db.orders.filter((o) => o.status === "recibido" || o.status === "pendiente_revision").length;
   const stockAlerts = db.products.filter((p) => p.active && stockLevel(p) !== "ok").length;
   return (
@@ -82,6 +88,27 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
+      {cloud ? (
+        <div className="border-t border-white/10 p-3">
+          <div className="flex items-center gap-3 rounded-md px-3 py-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-[13px] font-semibold uppercase">{cloud.email.slice(0, 1)}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium" title={cloud.email}>{cloud.email}</p>
+              <p className="flex items-center gap-1.5 text-[11px] text-white/50">
+                {ROLE_LABEL[cloud.role]} ·
+                {cloud.pending > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[#fcd34d]"><CloudUpload className="h-3 w-3" /> Guardando…</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1"><Cloud className="h-3 w-3" /> Guardado</span>
+                )}
+              </p>
+            </div>
+            <button onClick={() => cloud.signOut()} className="rounded-md p-1.5 text-white/60 hover:bg-white/10 hover:text-white" title="Cerrar sesión" aria-label="Cerrar sesión">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="border-t border-white/10 p-3">
         <Link href="/portal" onClick={onNavigate} className="mb-2 flex items-center gap-3 rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/6 hover:text-white">
           <ShoppingBag className="h-4 w-4 text-white/55" />
@@ -101,6 +128,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -109,6 +137,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const db = useDb();
+  const cloud = useCloud();
   const toast = useToast();
   useEffect(() => setOpen(false), [pathname]);
 
@@ -159,7 +188,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       <main className="lg:pl-64">
         <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <DemoUpdateBanner />
+          {!cloud && <DemoUpdateBanner />}
           {children}
         </div>
       </main>

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { reorderSignals, type ReorderSignal } from "@/lib/services/stats";
-import { useDb } from "@/lib/store/StoreProvider";
+import { useCloud, useDb } from "@/lib/store/StoreProvider";
+import { portalInviteUrl } from "@/lib/cloud/supabase";
 import { clientHref, portalHref } from "@/lib/routes";
 import { fmtMoney0 } from "@/lib/utils/format";
 import { copyText } from "@/lib/utils/clipboard";
@@ -25,6 +26,7 @@ function portalUrl(clientId: string) {
  */
 export function ReorderCard() {
   const db = useDb();
+  const cloud = useCloud();
   const toast = useToast();
   const signals = useMemo(() => reorderSignals(db), [db]);
   const [copied, setCopied] = useState<string | null>(null);
@@ -32,7 +34,10 @@ export function ReorderCard() {
 
   const copy = async (s: ReorderSignal) => {
     const first = s.contactName.split(" ")[0];
-    const text = `Hola ${first}, ¿cómo estás? Te escribimos de ${db.settings.businessName}. Hace ${s.daysSince} días que no recibimos tu pedido. ¿Te preparamos lo de siempre? Podés pedir directo desde acá: ${portalUrl(s.clientId)}`;
+    // Con datos en la nube, el enlace es el propio del comercio (si ya tiene uno).
+    const token = db.clients.find((c) => c.id === s.clientId)?.portalToken;
+    const url = cloud ? (token ? portalInviteUrl(token) : null) : portalUrl(s.clientId);
+    const text = `Hola ${first}, ¿cómo estás? Te escribimos de ${db.settings.businessName}. Hace ${s.daysSince} días que no recibimos tu pedido. ¿Te preparamos lo de siempre?${url ? ` Podés pedir directo desde acá: ${url}` : ""}`;
     if (await copyText(text)) {
       setCopied(s.clientId);
       toast.success("Mensaje copiado: pegalo en WhatsApp o en un email");

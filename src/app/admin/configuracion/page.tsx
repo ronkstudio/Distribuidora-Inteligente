@@ -17,7 +17,7 @@ import { resizeImage } from "@/lib/utils/files";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SettingsPage() {
-  const { db, mutate, reset, restore, repo } = useStore();
+  const { db, mutate, reset, restore, repo, cloud } = useStore();
   const backupRef = useRef<HTMLInputElement>(null);
 
   const importBackup = async (file: File) => {
@@ -80,7 +80,7 @@ export default function SettingsPage() {
       d.settings.display[k] = v;
     }, "Preferencia guardada");
 
-  const usage = "usageBytes" in repo ? (repo as { usageBytes: () => number }).usageBytes() : 0;
+  const usage = repo && "usageBytes" in repo ? (repo as { usageBytes: () => number }).usageBytes() : 0;
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
@@ -174,7 +174,7 @@ export default function SettingsPage() {
               checked={db.settings.orders.allowPriceEdit}
               onChange={(v) => setOrders("allowPriceEdit", v, `edición de precios ${v ? "permitida" : "bloqueada"}`)}
               label="Permitir modificar precios en pedidos"
-              description="Permiso de demostración: todavía no hay usuarios ni roles reales."
+              description="Permite cambiar el precio de un producto al cargar o editar un pedido."
             />
             <Field label="Estado inicial de pedidos del portal">
               <Select value={db.settings.orders.portalInitialStatus} onChange={(e) => setOrders("portalInitialStatus", e.target.value as "recibido", `estado inicial del portal: ${e.target.value}`)}>
@@ -283,7 +283,20 @@ export default function SettingsPage() {
         </Card>
 
         <Card padded={false} className="xl:col-span-2">
-          <CardHeader title="Datos y almacenamiento" subtitle="Esta versión guarda todo en este navegador (localStorage)." />
+          <CardHeader
+            title="Datos y almacenamiento"
+            subtitle={cloud ? "Guardados en la nube: los ve tu equipo desde cualquier dispositivo, y nadie de otra distribuidora." : "Esta versión guarda todo en este navegador (localStorage)."}
+          />
+          {cloud ? (
+            <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-center">
+              <p className="text-[13px] text-ink-3">
+                {db.orders.length} pedidos · {db.products.length} productos · {db.clients.length} clientes · {db.movements.length} movimientos · {db.audit.length} eventos
+              </p>
+              <Button icon={<Download className="h-4 w-4" />} onClick={exportJson}>
+                Exportar respaldo (JSON)
+              </Button>
+            </div>
+          ) : (
           <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-center">
             <div className="space-y-2 text-sm text-ink-2">
               <p className="flex items-center gap-2">
@@ -354,6 +367,7 @@ export default function SettingsPage() {
               </Button>
             </div>
           </div>
+          )}
         </Card>
       </div>
     </>

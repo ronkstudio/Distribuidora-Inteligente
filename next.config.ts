@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // Genera carpeta/index.html por ruta: GitHub Pages las sirve sin ambigüedad.
   trailingSlash: true,
   images: { unoptimized: true },
+  // La app necesita su subdirectorio para armar enlaces absolutos (p. ej. el enlace de cada comercio).
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   reactStrictMode: true,
   devIndicators: false,
 };

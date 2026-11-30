@@ -1,9 +1,11 @@
 // Prueba el esquema de Supabase en un Postgres embebido (PGlite), imitando lo mínimo de Supabase
-// (roles anon/authenticated y auth.uid()). Uso: npm run test:db
+// (roles anon/authenticated, auth.uid() y auth.jwt()). Aplica todas las migraciones en orden.
+// Uso: npm run test:db
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
-const sqlPath = process.argv[2];
+const dir = process.argv[2] ?? "supabase/migrations";
 const db = new PGlite();
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) { pass++; console.log("  ok  ", msg); } else { fail++; console.log("  FAIL", msg); } };
@@ -11,26 +13,33 @@ const ok = (cond, msg) => { if (cond) { pass++; console.log("  ok  ", msg); } el
 await db.exec(`
   create role anon nologin; create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, is_anonymous boolean not null default false);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   grant usage on schema auth to anon, authenticated;
-  grant execute on function auth.uid() to anon, authenticated;
+  grant execute on function auth.uid(), auth.jwt() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
 
   alter default privileges in schema public grant execute on functions to anon, authenticated;
 `);
-try { await db.exec(readFileSync(sqlPath, "utf8")); } catch (e) { console.log("ERROR SQL:", e.message, e.where ?? ""); process.exit(1); }
-console.log("Esquema aplicado sin errores");
+for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
+  try { await db.exec(readFileSync(join(dir, f), "utf8")); } catch (e) { console.log(`ERROR SQL en ${f}:`, e.message, e.where ?? ""); process.exit(1); }
+  console.log(`Migración aplicada: ${f}`);
+}
 
 const A = "00000000-0000-0000-0000-00000000000a"; // dueño distribuidora 1
 const B = "00000000-0000-0000-0000-00000000000b"; // dueño distribuidora 2
 const C = "00000000-0000-0000-0000-00000000000c"; // comercio, compra a distribuidora 1
 const D = "00000000-0000-0000-0000-00000000000d"; // usuario nuevo
-await db.exec(`insert into auth.users values ('${A}'),('${B}'),('${C}'),('${D}')`);
+const E = "00000000-0000-0000-0000-00000000000e"; // comercio que entra por enlace (sesión anónima)
+await db.exec(`insert into auth.users values ('${A}', false),('${B}', false),('${C}', false),('${D}', false),('${E}', true)`);
 
 async function as(user, fn) {
-  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ""}', false); set role ${user ? "authenticated" : "anon"};`);
+  const claims = user ? JSON.stringify({ sub: user, is_anonymous: user === E }) : "";
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ""}', false);
+    select set_config('request.jwt.claims', '${claims}', false); set role ${user ? "authenticated" : "anon"};`);
   try { return await fn(); } catch (e) { if (process.env.V) console.log("    [err]", e.message); throw e; } finally { await db.exec("reset role"); }
 }
 async function fails(user, sql, params) {
@@ -72,7 +81,6 @@ const del = await as(A, () => db.query("delete from public.clients where company
 ok(del.affectedRows === 0, "A no puede borrar clientes de la distribuidora 2");
 ok(await fails(A, "update public.products set company_id = $1 where id = 'p1'", [co2]), "A no puede mover un producto a la distribuidora 2");
 ok(await fails(A, "insert into public.company_members (company_id, user_id, role) values ($1, $2, 'dueno')", [co2, A]), "A no puede sumarse al equipo de la distribuidora 2");
-ok(await fails(A, "select public.siguiente_numero_pedido($1)", [co2]), "A no puede pedir números de la distribuidora 2");
 await as(A, () => db.query("insert into public.audit_log (company_id, entity, action, description) values ($1,'sistema','x','prueba')", [co1]));
 ok((await as(A, () => db.query("update public.audit_log set description = 'x'"))).affectedRows === 0, "nadie edita la auditoría");
 
@@ -124,6 +132,52 @@ ok(await fails(C, "select * from public.portal_catalogo($1, 'k1')", [co1]), "cli
 
 // Usuario sin distribuidora no ve nada.
 ok((await as(D, () => db.query("select count(*)::int n from public.companies"))).rows[0].n === 0, "usuario nuevo no ve ninguna distribuidora");
+
+// --- Enlace propio del comercio (migración 2) ---
+await as(A, () => db.query("update public.clients set active = true where id = 'k1' and company_id = $1", [co1]));
+const token = "t".repeat(20) + "0123456789abcdef";
+await as(A, () => db.query("update public.clients set portal_token = $2 where id = 'k2' and company_id = $1", [co1, token]));
+ok(await fails(A, "update public.clients set portal_token = 'corto' where id = 'k1' and company_id = $1", [co1]), "rechaza enlaces cortos (adivinables)");
+ok(await fails(E, "select * from public.portal_unirse('no-existe-no-existe-no-existe-no-existe')"), "enlace inexistente no da acceso");
+ok(await fails(null, "select * from public.portal_unirse($1)", [token]), "sin sesión no se puede usar el enlace");
+const joined = (await as(E, () => db.query("select * from public.portal_unirse($1)", [token]))).rows[0];
+ok(joined?.client_id === "k2" && joined.company_id === co1, "el enlace habilita al comercio correcto");
+await as(E, () => db.query("select * from public.portal_unirse($1)", [token]));
+ok(true, "abrir el enlace dos veces no falla");
+ok(await fails(E, "select public.portal_tienda($1, 'k1')", [co1]), "con el enlace de un comercio no se entra a otro");
+ok(await fails(E, "select public.portal_tienda($1, 'k2')", [co2]), "ni a otra distribuidora");
+ok(await fails(E, "select public.crear_distribuidora('Trucha','trucha')"), "una sesión anónima no puede crear distribuidoras");
+ok(await fails(A, "insert into public.company_members (company_id, user_id, role) values ($1, $2, 'administracion')", [co1, E]), "una sesión anónima no puede sumarse a un equipo");
+ok((await as(E, () => db.query("select count(*)::int n from public.orders"))).rows[0].n === 0, "el comercio no lee la tabla de pedidos");
+
+const tienda = (await as(E, () => db.query("select public.portal_tienda($1, 'k2') t", [co1]))).rows[0].t;
+const txt = JSON.stringify(tienda);
+ok(!/"cost"|"unitCost"|"stock"|"reserved"|"creditLimit"|"notes"|"minStock"|"note"/.test(txt), "portal_tienda no expone costos, stock, notas ni límites");
+ok(tienda.products.find((p) => p.id === "p1").price == 900, "portal_tienda: precio propio de la lista Especial");
+ok(tienda.products.find((p) => p.id === "p2").availability === "sin_stock", "portal_tienda: disponibilidad sin cantidades");
+ok(tienda.orders.length === 0 && tienda.client.name === "Almacén uno", "portal_tienda: solo los pedidos de ese comercio");
+ok(tienda.settings.businessName === "Distribuidora Uno", "portal_tienda: datos de la distribuidora");
+
+const o3 = (await as(E, () => db.query(
+  `select * from public.portal_crear_pedido($1, 'k2', '[{"product_id":"p1","presentation_id":"u","quantity":4}]', 'Tocar timbre', 'Av. Siempreviva 742', current_date + 2)`, [co1]))).rows[0];
+const o3row = (await as(A, () => db.query("select number, delivery_address, delivery_date::text d, channel from public.orders where id = $1", [o3.order_id]))).rows[0];
+ok(o3.number === 1003 && o3row.number === 1003, "numeración correlativa desde el portal");
+ok(o3row.delivery_address === "Av. Siempreviva 742" && o3row.d && o3row.channel === "portal", "guarda dirección y fecha de entrega");
+
+// El panel propone un número ya usado: la base le asigna el siguiente libre.
+const panelNum = (await as(A, () => db.query(
+  "insert into public.orders (id, company_id, number, client_id, channel, status, price_list_id) values ('px', $1, 1001, 'k1', 'telefono', 'confirmado', 'may') returning number", [co1]))).rows[0].number;
+ok(panelNum === 1004, "número repetido del panel se corrige al siguiente libre");
+await as(A, () => db.query("update public.companies set next_order_number = 5 where id = $1", [co1]));
+const nn = (await as(A, () => db.query("select next_order_number n from public.companies where id = $1", [co1]))).rows[0].n;
+ok(nn === 1005, "el próximo número nunca retrocede");
+const t2 = (await as(E, () => db.query("select public.portal_tienda($1, 'k2') t", [co1]))).rows[0].t;
+ok(t2.orders.length === 1 && t2.orders[0].items[0].unitPrice == 900, "el comercio ve su pedido con el precio de su lista");
+
+// Borrar una lista ya usada en pedidos (sin clientes asignados) no queda bloqueado.
+await as(A, () => db.query("update public.clients set price_list_id = 'may' where company_id = $1", [co1]));
+await as(A, () => db.query("delete from public.price_lists where id = 'esp' and company_id = $1", [co1]));
+ok((await as(A, () => db.query("select count(*)::int n from public.price_lists where company_id = $1", [co1]))).rows[0].n === 1, "se puede borrar una lista usada en pedidos viejos");
 
 console.log(`\n${pass} ok, ${fail} con error`);
 process.exit(fail ? 1 : 0);

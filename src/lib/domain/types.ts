@@ -91,6 +91,8 @@ export interface Client {
   notes?: string;
   /** Límite de crédito (saldo deudor máximo). Sin valor = sin límite. */
   creditLimit?: number;
+  /** Clave del enlace propio al portal (solo con datos en la nube). */
+  portalToken?: string;
 }
 
 export const ORDER_STATUSES = [

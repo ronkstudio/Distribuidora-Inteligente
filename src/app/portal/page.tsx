@@ -8,13 +8,24 @@ import { LAST_CLIENT_KEY } from "@/components/portal/PortalContext";
 import { Logo } from "@/components/Logo";
 import { useDb } from "@/lib/store/StoreProvider";
 import { portalHref } from "@/lib/routes";
+import { cloudPortalHref, portalAccess, type PortalAccess as CloudAccess } from "@/lib/cloud/supabase";
 
 export default function PortalAccess() {
   const db = useDb();
   const clients = db.clients.filter((c) => c.active);
   const router = useRouter();
   const [lastId, setLastId] = useState<string | null>(null);
+  const [cloud, setCloud] = useState<CloudAccess | null>(null);
   useEffect(() => {
+    // Comercio que entró con el enlace de su distribuidora: su tienda real va primero.
+    const a = portalAccess();
+    if (a) {
+      if (window.matchMedia("(display-mode: standalone)").matches) {
+        router.replace(cloudPortalHref(a));
+        return;
+      }
+      setCloud(a);
+    }
     const id = localStorage.getItem(LAST_CLIENT_KEY);
     if (!id || !db.clients.some((c) => c.id === id && c.active)) return;
     // Abierta como app instalada: entra directo a la tienda del comercio.
@@ -35,6 +46,16 @@ export default function PortalAccess() {
             <p className="text-[13px] text-ink-3">Portal de pedidos para comercios</p>
           </div>
         </div>
+        {cloud && (
+          <Link href={cloudPortalHref(cloud)} className="mt-8 flex items-center gap-3 rounded-xl bg-accent px-4 py-3.5 text-white hover:bg-accent-hover">
+            <Store className="h-5 w-5" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] text-white/70">Tu tienda en {cloud.companyName}</span>
+              <span className="block truncate font-medium">{cloud.clientName}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-white/70" />
+          </Link>
+        )}
         {last && (
           <Link href={portalHref(last.id)} className="mt-8 flex items-center gap-3 rounded-xl bg-navy px-4 py-3.5 text-white hover:bg-navy-2">
             <Store className="h-5 w-5" />

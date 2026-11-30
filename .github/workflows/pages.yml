@@ -26,10 +26,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:domain
+      - run: npm run test:db
+      - run: npm run test:cloud
       - name: Build estático
         run: npx next build
         env:
           PAGES_BASE_PATH: /${{ github.event.repository.name }}
+          # Variables del repositorio (Settings → Secrets and variables → Actions → Variables).
+          # Son públicas por diseño: la seguridad la ponen las reglas de la base. Sin ellas, se publica solo la demo.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

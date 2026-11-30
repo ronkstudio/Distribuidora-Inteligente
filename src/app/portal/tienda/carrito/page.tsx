@@ -10,14 +10,13 @@ import { usePortal } from "@/components/portal/PortalContext";
 import { useConfirm } from "@/components/ui/Modal";
 import { Button, EmptyState, Field, Input, Textarea } from "@/components/ui/primitives";
 import { fmtDeadline, fmtDeliveryDay } from "@/lib/services/delivery";
-import { createOrder } from "@/lib/services/orders";
-import { useStore } from "@/lib/store/StoreProvider";
+import { usePortalActions } from "@/components/portal/PortalBackend";
 import { fmtMoney } from "@/lib/utils/format";
-import { uid } from "@/lib/utils/id";
 
 export default function Cart() {
   const { view, priced, total, setQty, remove, clear, link } = usePortal();
-  const { mutate } = useStore();
+  const { placeOrder } = usePortalActions();
+  const [sending, setSending] = useState(false);
   const confirm = useConfirm();
   const router = useRouter();
   const [address, setAddress] = useState(view.client.address);
@@ -44,19 +43,17 @@ export default function Cart() {
       ),
       confirmLabel: "Enviar pedido",
     });
-    if (!ok) return;
-    const order = mutate((d) =>
-      createOrder(d, {
-        clientId: view.client.id,
-        channel: "portal",
-        status: d.settings.orders.portalInitialStatus,
-        items: priced.map((x) => ({ key: uid("d"), productId: x.line.productId, presentationId: x.line.presentationId, quantity: x.line.quantity })),
-        notes,
-        deliveryAddress: address.trim(),
-        deliveryDate: date || undefined,
-        actor: `Portal: ${view.client.name}`,
-      }),
-    );
+    if (!ok || sending) return;
+    setSending(true);
+    const order = await placeOrder({
+      clientId: view.client.id,
+      clientName: view.client.name,
+      lines: priced.map((x) => ({ productId: x.line.productId, presentationId: x.line.presentationId, quantity: x.line.quantity })),
+      notes,
+      deliveryAddress: address.trim(),
+      deliveryDate: date || undefined,
+    });
+    setSending(false);
     if (order) {
       clear();
       router.push(link(`/pedido?o=${order.id}`));
@@ -159,8 +156,8 @@ export default function Cart() {
             </div>
             <p className="text-[11px] text-ink-3">Precios de tu lista asignada. Sin pago online: se abona según lo acordado con la distribuidora.</p>
           </div>
-          <Button variant="primary" size="lg" className="w-full" onClick={submit}>
-            Confirmar pedido
+          <Button variant="primary" size="lg" className="w-full" onClick={submit} disabled={sending}>
+            {sending ? "Enviando…" : "Confirmar pedido"}
           </Button>
         </div>
       </div>

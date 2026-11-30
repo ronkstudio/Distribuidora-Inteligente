@@ -9,14 +9,14 @@ import { usePortal } from "@/components/portal/PortalContext";
 import { useConfirm } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { EmptyState, cx } from "@/components/ui/primitives";
-import { CLIENT_CANCELLABLE, cancelByClient } from "@/lib/services/orders";
+import { CLIENT_CANCELLABLE } from "@/lib/services/orders";
+import { usePortalActions } from "@/components/portal/PortalBackend";
 import type { PortalOrder } from "@/lib/services/portal";
-import { useStore } from "@/lib/store/StoreProvider";
 import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
 
 function MyOrders() {
   const { view, link, replace, add, cart } = usePortal();
-  const { mutate } = useStore();
+  const { cancelOrder } = usePortalActions();
   const router = useRouter();
   const sp = useSearchParams();
   const confirm = useConfirm();
@@ -27,7 +27,7 @@ function MyOrders() {
   /** El comercio puede cancelar mientras la distribuidora no lo confirmó. */
   const cancel = async (o: PortalOrder) => {
     const ok = await confirm({ title: `¿Cancelar el pedido ${orderCode(o.number)}?`, message: "La distribuidora todavía no lo confirmó, así que se cancela en el momento.", confirmLabel: "Cancelar pedido", cancelLabel: "No, volver", danger: true });
-    if (ok) mutate((d) => cancelByClient(d, view.client.id, o.id), "Pedido cancelado");
+    if (ok) await cancelOrder(view.client.id, o.id);
   };
 
   /** Repetir: carga los mismos productos en el carrito con precios vigentes. */

@@ -16,6 +16,8 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { portalHref } from "@/lib/routes";
 import { useDb } from "@/lib/store/StoreProvider";
+import { useEffect } from "react";
+import { CLOUD_ENABLED, enterDemo } from "@/lib/cloud/supabase";
 
 const FEATURES = [
   { icon: ClipboardPaste, title: "Del WhatsApp al pedido", text: "Pegás el mensaje del cliente y se arma el pedido. Lo dudoso queda marcado para revisar: nada se confirma solo." },
@@ -28,6 +30,8 @@ const FEATURES = [
 
 export default function Home() {
   const db = useDb();
+  // Los accesos de esta página abren la demo. Para la distribuidora real está "Ingresar".
+  useEffect(() => enterDemo(), []);
   // El recorrido usa clientes y pedidos de ejemplo: si se empezó de cero, no aplica.
   const hasDemoData = db.clients.some((c) => c.id === "cli_kiosco24");
   const TOUR = [
@@ -48,8 +52,8 @@ export default function Home() {
             <p className="truncate font-semibold text-ink">{db.settings.businessName}</p>
             <p className="text-[12px] text-ink-3">Gestión de pedidos para distribuidoras · demo</p>
           </div>
-          <Link href="/admin" className="ml-auto hidden h-9 items-center rounded-md bg-navy px-3.5 text-sm font-medium text-white hover:bg-navy-2 sm:flex">
-            Entrar al panel
+          <Link href={CLOUD_ENABLED ? "/ingresar" : "/admin"} className="ml-auto flex h-9 items-center rounded-md bg-navy px-3.5 text-sm font-medium text-white hover:bg-navy-2">
+            {CLOUD_ENABLED ? "Ingresar" : "Entrar al panel"}
           </Link>
         </div>
       </header>
@@ -63,7 +67,8 @@ export default function Home() {
         <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-3">
           Del mensaje desordenado al pedido revisado, preparado, entregado y cobrado. Y un portal para que tus clientes compren solos con su lista de precios.
         </p>
-        <div className="mt-7 grid gap-3 sm:max-w-2xl sm:grid-cols-2">
+        {CLOUD_ENABLED && <p className="mt-7 text-[13px] font-medium text-ink-3">Probá la demo, con datos de ejemplo:</p>}
+        <div className={`${CLOUD_ENABLED ? "mt-2" : "mt-7"} grid gap-3 sm:max-w-2xl sm:grid-cols-2`}>
           <Link href="/admin" className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-colors hover:border-accent-line">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy text-white">
               <LayoutDashboard className="h-5 w-5" />

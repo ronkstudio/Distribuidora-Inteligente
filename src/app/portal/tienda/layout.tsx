@@ -6,12 +6,14 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
 import { PortalProvider, usePortal } from "@/components/portal/PortalContext";
+import { CloudPortalBackend, DemoPortalBackend, usePortalActions } from "@/components/portal/PortalBackend";
 import { InstallPrompt } from "@/components/portal/InstallPrompt";
 import { cx } from "@/components/ui/primitives";
 import { fmtMoney } from "@/lib/utils/format";
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { view, count, total, link } = usePortal();
+  const { cloud } = usePortalActions();
   const pathname = usePathname();
   const nav = [
     { path: "", href: link(""), label: "Inicio", icon: Home },
@@ -26,12 +28,16 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-surface-2 pb-24 md:pb-10">
-      <div className="bg-navy px-4 py-1.5 text-center text-[11px] text-white/75">
-        Demo: {view.client.name} · sin autenticación real ·{" "}
-        <Link href="/portal" className="underline hover:text-white">
-          cambiar comercio
-        </Link>
-      </div>
+      {cloud ? (
+        <div className="bg-navy px-4 py-1.5 text-center text-[11px] text-white/75">Comprando como {view.client.name}</div>
+      ) : (
+        <div className="bg-navy px-4 py-1.5 text-center text-[11px] text-white/75">
+          Demo: {view.client.name} · sin autenticación real ·{" "}
+          <Link href="/portal" className="underline hover:text-white">
+            cambiar comercio
+          </Link>
+        </div>
+      )}
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <Link href={link("")} className="flex min-w-0 items-center gap-2.5">
@@ -51,9 +57,11 @@ function Shell({ children }: { children: React.ReactNode }) {
               <span className="tabular hidden sm:inline">{fmtMoney(total)}</span>
               {count > 0 && <span className="tabular rounded-full bg-white/25 px-1.5 text-[12px]">{count}</span>}
             </Link>
-            <Link href="/portal" className="hidden rounded-md p-2 text-ink-3 hover:bg-surface-3 sm:block" title="Salir" aria-label="Salir">
-              <LogOut className="h-4 w-4" />
-            </Link>
+            {!cloud && (
+              <Link href="/portal" className="hidden rounded-md p-2 text-ink-3 hover:bg-surface-3 sm:block" title="Salir" aria-label="Salir">
+                <LogOut className="h-4 w-4" />
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -86,8 +94,30 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function PortalRoot({ children }: { children: React.ReactNode }) {
-  const clientId = useSearchParams().get("c") ?? "";
+  const params = useSearchParams();
+  const clientId = params.get("c") ?? "";
+  // "e": distribuidora real (el comercio entró por su enlace). Sin "e": portal de demostración.
+  const companyId = params.get("e");
+  if (companyId) {
+    return (
+      <CloudPortalBackend
+        companyId={companyId}
+        clientId={clientId}
+        fallback={(msg) => (
+          <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-6 text-center">
+            <p className="text-base font-semibold">No pudimos abrir tu tienda</p>
+            <p className="max-w-sm text-sm text-ink-3">{msg}</p>
+          </div>
+        )}
+      >
+        <PortalProvider clientId={clientId} companyId={companyId} fallback={<p className="p-6 text-center text-sm">Este comercio no está activo.</p>}>
+          <Shell>{children}</Shell>
+        </PortalProvider>
+      </CloudPortalBackend>
+    );
+  }
   return (
+    <DemoPortalBackend>
     <PortalProvider
       clientId={clientId}
       fallback={
@@ -101,6 +131,7 @@ function PortalRoot({ children }: { children: React.ReactNode }) {
     >
       <Shell>{children}</Shell>
     </PortalProvider>
+    </DemoPortalBackend>
   );
 }
 

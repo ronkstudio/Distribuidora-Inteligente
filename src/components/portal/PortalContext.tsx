@@ -6,6 +6,7 @@ import { portalView, type PortalView } from "@/lib/services/portal";
 import { useDb } from "@/lib/store/StoreProvider";
 import { round2 } from "@/lib/utils/format";
 import { portalHref } from "@/lib/routes";
+import { cloudPortalHref } from "@/lib/cloud/supabase";
 
 export interface CartLine {
   productId: ID;
@@ -33,10 +34,10 @@ export const LAST_CLIENT_KEY = "dc-portal-ultimo";
 
 const PortalCtx = createContext<Ctx | null>(null);
 
-export function PortalProvider({ clientId, children, fallback }: { clientId: ID; children: React.ReactNode; fallback: React.ReactNode }) {
+export function PortalProvider({ clientId, companyId, children, fallback }: { clientId: ID; /** Solo con datos en la nube: la distribuidora a la que compra. */ companyId?: string; children: React.ReactNode; fallback: React.ReactNode }) {
   const db = useDb();
   const view = useMemo(() => portalView(db, clientId), [db, clientId]);
-  const key = `dc-cart-${clientId}`;
+  const key = companyId ? `dc-cart-nube-${companyId}-${clientId}` : `dc-cart-${clientId}`;
   const [cart, setCart] = useState<CartLine[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -57,8 +58,8 @@ export function PortalProvider({ clientId, children, fallback }: { clientId: ID;
   // Recordar el comercio: la app instalada en el celular vuelve directo a su tienda.
   const valid = !!view;
   useEffect(() => {
-    if (valid) localStorage.setItem(LAST_CLIENT_KEY, clientId);
-  }, [valid, clientId]);
+    if (valid && !companyId) localStorage.setItem(LAST_CLIENT_KEY, clientId);
+  }, [valid, clientId, companyId]);
 
   const add = useCallback((productId: ID, presentationId: ID, qty: number) => {
     if (!(qty > 0)) return;
@@ -88,7 +89,7 @@ export function PortalProvider({ clientId, children, fallback }: { clientId: ID;
   if (!view) return <>{fallback}</>;
   const total = round2(priced.reduce((s, x) => s + x.subtotal, 0));
   const count = priced.reduce((s, x) => s + x.line.quantity, 0);
-  return <PortalCtx.Provider value={{ view, cart, add, setQty, remove, replace, clear, priced, total, count, link: (p: string) => portalHref(clientId, p) }}>{children}</PortalCtx.Provider>;
+  return <PortalCtx.Provider value={{ view, cart, add, setQty, remove, replace, clear, priced, total, count, link: (p: string) => (companyId ? cloudPortalHref({ companyId, clientId }, p) : portalHref(clientId, p)) }}>{children}</PortalCtx.Provider>;
 }
 
 export function usePortal() {

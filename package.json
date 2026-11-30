@@ -9,9 +9,11 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:domain": "node --experimental-strip-types scripts/domain-tests.ts",
-    "test:db": "node scripts/supabase-tests.mjs supabase/migrations/20261129000000_esquema_inicial.sql"
+    "test:db": "node scripts/supabase-tests.mjs supabase/migrations",
+    "test:cloud": "node --experimental-strip-types scripts/cloud-tests.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.84.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
