@@ -28,7 +28,7 @@ export default function Ingresar() {
   const [email, setEmail] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("crear"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [companies, setCompanies] = useState<Membership[]>([]);
@@ -144,7 +144,7 @@ export default function Ingresar() {
             <div className="space-y-3 text-sm">
               <p className="font-medium">El ingreso con cuenta todavía no está habilitado en esta publicación.</p>
               <p className="text-ink-3">Mientras tanto podés recorrer la demo con datos de ejemplo.</p>
-              <Link href="/admin" className="inline-flex h-9 items-center rounded-lg bg-accent px-4 font-medium text-white">
+              <Link href="/demo" className="inline-flex h-9 items-center rounded-lg bg-accent px-4 font-medium text-white">
                 Ver la demo
               </Link>
             </div>

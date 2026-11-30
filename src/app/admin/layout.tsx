@@ -27,6 +27,7 @@ import { Logo } from "@/components/Logo";
 import { cx } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 import { useCloud, useDb } from "@/lib/store/StoreProvider";
+import { CLOUD_ENABLED, leaveDemo } from "@/lib/cloud/supabase";
 import { stockLevel } from "@/lib/services/inventory";
 import { orderCode } from "@/lib/utils/format";
 
@@ -133,6 +134,26 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/** En la demo: deja claro que son datos de ejemplo y cómo volver a la cuenta. */
+function DemoModeBanner() {
+  return (
+    <div className="mb-5 flex flex-col gap-2 rounded-xl border border-warn-line bg-warn-soft px-4 py-2.5 text-[13px] text-warn sm:flex-row sm:items-center">
+      <p className="min-w-0 flex-1">
+        <b>Estás en la demo.</b> Son datos de ejemplo guardados solo en este navegador; no pasan a tu cuenta.
+      </p>
+      <button
+        onClick={() => {
+          leaveDemo();
+          window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/ingresar/`);
+        }}
+        className="shrink-0 self-start rounded-md bg-surface px-3 py-1.5 font-medium text-ink shadow-sm hover:bg-surface-2 sm:self-auto"
+      >
+        Ir a mi distribuidora
+      </button>
+    </div>
+  );
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -188,6 +209,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       <main className="lg:pl-64">
         <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {!cloud && CLOUD_ENABLED && <DemoModeBanner />}
           {!cloud && <DemoUpdateBanner />}
           {children}
         </div>

@@ -7,7 +7,7 @@ import { LocalStorageRepository, type DataRepository } from "../data/repository.
 import { useToast } from "@/components/ui/Toast";
 import { rowsFromDb, type Rows } from "../cloud/mapping.ts";
 import { fetchChangedOrders, loadCompany, myCompanies, pushChanges, type Membership } from "../cloud/repository.ts";
-import { cloudError, enterDemo, savedCompany, supabase, enterCloud } from "../cloud/supabase.ts";
+import { cloudError, savedCompany, supabase, enterCloud } from "../cloud/supabase.ts";
 
 /** Datos de la cuenta cuando el panel trabaja contra Supabase. */
 export interface CloudInfo {
@@ -165,7 +165,6 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
         const { data } = await sb.auth.getSession();
         const user = data.session?.user;
         if (!user || user.is_anonymous) {
-          enterDemo();
           router.replace("/ingresar/");
           return;
         }
@@ -303,7 +302,6 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
   const signOut = useCallback(async () => {
     await queue.current;
     await supabase().auth.signOut();
-    enterDemo();
     window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/ingresar/`);
   }, []);
 

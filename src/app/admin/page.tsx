@@ -26,7 +26,7 @@ import { NextRouteCard } from "@/components/NextRouteCard";
 import { OnboardingCard } from "@/components/OnboardingCard";
 import { StatusBadge } from "@/components/domain";
 import { Card, CardHeader, LinkButton, PageHeader, Stat } from "@/components/ui/primitives";
-import { useDb } from "@/lib/store/StoreProvider";
+import { useCloud, useDb } from "@/lib/store/StoreProvider";
 import { available } from "@/lib/services/inventory";
 import { orderTotals } from "@/lib/services/pricing";
 import { receivables } from "@/lib/services/accounts";
@@ -37,6 +37,7 @@ import { orderHref } from "@/lib/routes";
 
 export default function Dashboard() {
   const db = useDb();
+  const cloud = useCloud();
   const s = useMemo(() => dashboardStats(db), [db]);
   const rec = useMemo(() => receivables(db), [db]);
   const [showTable, setShowTable] = useState(false);
@@ -238,7 +239,7 @@ export default function Dashboard() {
               { href: "/admin/clientes/?nuevo=1", label: "Agregar cliente", icon: UserPlus },
               { href: "/admin/inventario", label: "Consultar inventario", icon: Warehouse },
               { href: "/admin/pedidos/?estado=pendientes", label: "Pedidos pendientes", icon: Clock },
-              { href: "/portal", label: "Abrir portal", icon: Users },
+              cloud ? { href: "/admin/clientes", label: "Enlaces de comercios", icon: Users } : { href: "/portal", label: "Abrir portal", icon: Users },
             ].map((q) => (
               <Link key={q.href} href={q.href} className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm font-medium text-ink-2 transition-colors hover:border-accent-line hover:bg-accent-soft/40 hover:text-ink">
                 <q.icon className="h-4 w-4 text-accent" />

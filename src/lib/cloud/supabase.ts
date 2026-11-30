@@ -33,10 +33,13 @@ export function absoluteUrl(path: string) {
 const MODE_KEY = "dc-modo";
 const COMPANY_KEY = "dc-distribuidora";
 
-/** "nube": el panel trabaja con la distribuidora de la cuenta. "demo": datos de ejemplo del navegador. */
+/**
+ * "nube" (lo normal): el panel trabaja con la distribuidora de la cuenta y pide ingresar.
+ * "demo": datos de ejemplo de este navegador; solo si se eligió desde la página de la demo.
+ */
 export function panelMode(): "nube" | "demo" {
   if (!CLOUD_ENABLED || typeof window === "undefined") return "demo";
-  return window.localStorage.getItem(MODE_KEY) === "nube" ? "nube" : "demo";
+  return window.localStorage.getItem(MODE_KEY) === "demo" ? "demo" : "nube";
 }
 
 export function enterCloud(companyId: string) {
@@ -46,6 +49,10 @@ export function enterCloud(companyId: string) {
 
 export function enterDemo() {
   window.localStorage.setItem(MODE_KEY, "demo");
+}
+
+export function leaveDemo() {
+  window.localStorage.setItem(MODE_KEY, "nube");
 }
 
 export function savedCompany() {

@@ -8,7 +8,7 @@ import { LAST_CLIENT_KEY } from "@/components/portal/PortalContext";
 import { Logo } from "@/components/Logo";
 import { useDb } from "@/lib/store/StoreProvider";
 import { portalHref } from "@/lib/routes";
-import { cloudPortalHref, portalAccess, type PortalAccess as CloudAccess } from "@/lib/cloud/supabase";
+import { CLOUD_ENABLED, cloudPortalHref, panelMode, portalAccess, type PortalAccess as CloudAccess } from "@/lib/cloud/supabase";
 
 export default function PortalAccess() {
   const db = useDb();
@@ -16,6 +16,8 @@ export default function PortalAccess() {
   const router = useRouter();
   const [lastId, setLastId] = useState<string | null>(null);
   const [cloud, setCloud] = useState<CloudAccess | null>(null);
+  // Fuera de la demo, el portal solo se abre con el enlace propio de cada comercio.
+  const [demo] = useState(() => !CLOUD_ENABLED || panelMode() === "demo");
   useEffect(() => {
     // Comercio que entró con el enlace de su distribuidora: su tienda real va primero.
     const a = portalAccess();
@@ -33,10 +35,42 @@ export default function PortalAccess() {
     else setLastId(id);
   }, [db.clients, router]);
   const last = lastId ? clients.find((c) => c.id === lastId) : undefined;
+  if (!demo) {
+    return (
+      <main className="min-h-screen bg-surface-2">
+        <div className="mx-auto max-w-md px-5 py-14">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
+            <Store className="h-6 w-6" />
+          </div>
+          <h1 className="mt-5 text-xl font-semibold">Portal de compras</h1>
+          {cloud ? (
+            <Link href={cloudPortalHref(cloud)} className="mt-6 flex items-center gap-3 rounded-xl bg-accent px-4 py-3.5 text-white hover:bg-accent-hover">
+              <Store className="h-5 w-5" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] text-white/70">Tu tienda en {cloud.companyName}</span>
+                <span className="block truncate font-medium">{cloud.clientName}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-white/70" />
+            </Link>
+          ) : (
+            <p className="mt-2 text-sm leading-relaxed text-ink-3">
+              Para comprar, abrí el enlace que te mandó tu distribuidora. Lo abrís una vez en este celular y después entrás directo desde acá o desde la pantalla de inicio.
+            </p>
+          )}
+          <p className="mt-10 text-[13px] text-ink-3">
+            ¿Querés ver cómo funciona?{" "}
+            <Link href="/demo" className="font-medium text-accent hover:underline">
+              Mirá la demo
+            </Link>
+          </p>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="min-h-screen bg-surface-2">
       <div className="mx-auto max-w-md px-5 py-10">
-        <Link href="/" className="mb-8 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
+        <Link href="/demo" className="mb-8 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
           <ArrowLeft className="h-3.5 w-3.5" /> Inicio de la demo
         </Link>
         <div className="flex items-center gap-3">

@@ -3,8 +3,8 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Distribuidora Central · Gestión de pedidos",
-  description: "MVP de plataforma de gestión de pedidos para distribuidoras y mayoristas.",
+  title: "Distribuidora Inteligente · Pedidos, precios y cobranza",
+  description: "Gestión de pedidos, precios, stock, reparto y cobranza para distribuidoras y mayoristas, con portal de compras para sus clientes.",
   appleWebApp: { capable: true, title: "Pedidos", statusBarStyle: "default" },
 };
 

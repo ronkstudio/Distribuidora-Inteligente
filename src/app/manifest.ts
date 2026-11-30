@@ -6,7 +6,7 @@ export const dynamic = "force-static";
 export default function manifest(): MetadataRoute.Manifest {
   const base = process.env.PAGES_BASE_PATH || "";
   return {
-    name: "Distribuidora Central · Pedidos",
+    name: "Pedidos · Distribuidora Inteligente",
     short_name: "Pedidos",
     description: "Pedí a tu distribuidora con tu lista de precios, seguí tus pedidos y tu saldo.",
     start_url: `${base}/portal/`,
