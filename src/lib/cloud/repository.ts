@@ -48,8 +48,24 @@ async function fetchAll(table: Table, companyId: string, columns = "*", filter?:
   return out;
 }
 
+/** La plataforma suspendió o dio de baja la cuenta: los datos siguen guardados pero no se pueden usar. */
+export class AccountBlockedError extends Error {
+  constructor(public status: "suspendida" | "baja") {
+    super(status === "baja" ? "La cuenta de esta distribuidora está dada de baja." : "La cuenta de esta distribuidora está suspendida.");
+  }
+}
+
+export async function accountStatus(companyId: string): Promise<string | null> {
+  const { data, error } = await supabase().rpc("estado_cuenta", { p_company: companyId });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
 export async function loadCompany(companyId: string): Promise<{ db: Database; rows: Rows; company: CompanyRow; revs: Revs; dataVersion: number }> {
   const sb = supabase();
+  // Con la cuenta bloqueada la base no devuelve datos: mejor avisar que mostrar todo vacío.
+  const status = await accountStatus(companyId);
+  if (status === "suspendida" || status === "baja") throw new AccountBlockedError(status);
   const { data: company, error } = await sb.from("companies").select("id, name, settings, next_order_number, rev, data_version").eq("id", companyId).single();
   if (error) throw error;
   const raw = emptyRows();

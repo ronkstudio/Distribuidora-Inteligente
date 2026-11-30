@@ -29,6 +29,7 @@ Se aplican en orden (SQL Editor → New query → pegar y ejecutar). Todas ya es
 | `20261204000000_portal_contacto.sql` | La tienda de cada comercio recibe dirección, responsable y horario de la distribuidora (ficha de Contacto) |
 | `20261205000000_empezar_de_cero.sql` | `empezar_de_cero`: el dueño borra productos, clientes, pedidos e historial (por ejemplo los de muestra) y conserva equipo y configuración |
 | `20261206000000_plataforma.sql` | Panel de la plataforma (`/plataforma`): administradores, estado y cuota de cada distribuidora, pagos cargados a mano. Todo en el esquema `private`, solo por funciones `plataforma_*` |
+| `20261207000000_bloqueo_por_cuenta.sql` | Cuenta "suspendida" o "de baja": el equipo no lee ni guarda, no sube archivos y el portal no vende. Los datos quedan; al reactivarla vuelve todo |
 
 ## Funciones disponibles
 
@@ -82,4 +83,4 @@ insert into private.platform_admins (user_id)
 select id from auth.users where email = 'su-email';
 ```
 
-El estado de la cuenta es informativo: hoy no bloquea a una distribuidora suspendida.
+Una distribuidora **suspendida** o **de baja** queda bloqueada en la base: su equipo ve un aviso en lugar del panel y sus comercios ven que la tienda no recibe pedidos. No se borra nada: al pasarla a "activa" o "en prueba" vuelve todo como estaba.

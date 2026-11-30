@@ -139,12 +139,17 @@ export function CloudPortalBackend({ companyId, clientId, children, fallback }: 
   }, [companyId, clientId]);
 
   useEffect(() => {
-    load().catch((e) => setError(/Sin acceso/.test(cloudError(e)) ? "Este celular ya no tiene acceso a la tienda. Pedile un enlace nuevo a tu distribuidora." : cloudError(e)));
+    load().catch(async (e) => {
+      // ¿La distribuidora está suspendida? Entonces no es un problema de este celular.
+      const { data: open } = await supabase().rpc("portal_disponible", { p_company: companyId }).then((r) => r, () => ({ data: true }));
+      if (open === false) return setError("La tienda no está recibiendo pedidos por el momento. Consultá con tu distribuidora.");
+      setError(/Sin acceso/.test(cloudError(e)) ? "Este celular ya no tiene acceso a la tienda. Pedile un enlace nuevo a tu distribuidora." : cloudError(e));
+    });
     // Estado de pedidos al volver a la app.
     const onVisible = () => document.visibilityState === "visible" && load().catch(() => {});
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [load]);
+  }, [load, companyId]);
 
   const value = useMemo<PortalActions>(
     () => ({

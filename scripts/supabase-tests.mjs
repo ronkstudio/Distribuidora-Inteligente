@@ -352,5 +352,33 @@ ok((await as(F, () => db.query("delete from storage.objects where bucket_id = 'a
   ok(!(await errOf(D, "select public.plataforma_borrar_pago($1)", [pid])), "borra un pago mal cargado");
   ok((await q1(D, "select * from public.plataforma_pagos()")).length === 0, "y ya no aparece");
 }
+
+// --- Bloqueo por cuenta suspendida (migración 9) ---
+{
+  const co = (await db.query("select id from public.companies where slug = 'uno'")).rows[0].id;
+  const q1 = async (u, sql, params) => (await as(u, () => db.query(sql, params))).rows;
+  await db.query("insert into public.categories (company_id, id, name) values ($1, 'cat_b', 'Bebidas') on conflict do nothing", [co]);
+  ok((await q1(A, "select public.estado_cuenta($1) s", [co]))[0].s === "activa", "el equipo ve el estado de su cuenta");
+  ok((await q1(B, "select public.estado_cuenta($1) s", [co]))[0].s === null, "otra distribuidora no ve ese estado");
+  const v0 = (await db.query("select data_version from public.companies where id = $1", [co])).rows[0].data_version;
+  ok(!(await errOf(D, "select public.plataforma_guardar_cuenta($1, 'suspendida', 15000, null, 'no pagó')", [co])), "la plataforma la suspende");
+  const v1 = (await db.query("select data_version from public.companies where id = $1", [co])).rows[0].data_version;
+  ok(Number(v1) > Number(v0), "los paneles abiertos se enteran del cambio");
+  ok((await q1(A, "select public.estado_cuenta($1) s", [co]))[0].s === "suspendida", "suspendida: el dueño ve el estado");
+  ok((await q1(A, "select count(*)::int n from public.categories where company_id = $1", [co]))[0].n === 0, "suspendida: no lee sus datos");
+  ok(await fails(A, "insert into public.categories (company_id, id, name) values ($1, 'cat_x', 'X')", [co]), "suspendida: no guarda");
+  ok(await fails(A, "select public.guardar_cambios($1, $2::jsonb, null)", [co, JSON.stringify([{ t: "categories", op: "insert", rows: [{ id: "cat_z", name: "Z" }] }])]), "suspendida: guardar_cambios no escribe");
+  ok((await q1(A, "select count(*)::int n from public.companies where id = $1", [co]))[0].n === 1, "suspendida: sigue viendo a qué distribuidora pertenece");
+  ok((await q1(A, "select count(*)::int n from public.company_members where company_id = $1", [co]))[0].n >= 1, "suspendida: y su equipo");
+  ok(!!(await errOf(A, "insert into storage.objects (bucket_id, name) values ('adjuntos', $1)", [`${co}/x.pdf`])), "suspendida: no sube archivos");
+  ok((await q1(E, "select public.portal_disponible($1) v", [co]))[0].v === false, "suspendida: el portal avisa que no está disponible");
+  ok(await fails(A, "select public.empezar_de_cero($1)", [co]), "suspendida: no puede borrar los datos");
+  ok(!(await errOf(D, "select public.plataforma_guardar_cuenta($1, 'baja', 0, null, '')", [co])), "de baja");
+  ok((await q1(A, "select count(*)::int n from public.categories where company_id = $1", [co]))[0].n === 0, "de baja: tampoco lee");
+  ok(!(await errOf(D, "select public.plataforma_guardar_cuenta($1, 'activa', 15000, null, '')", [co])), "la plataforma la reactiva");
+  ok((await q1(A, "select count(*)::int n from public.categories where company_id = $1", [co]))[0].n === 1, "reactivada: vuelve todo, no se perdió nada");
+  ok(!(await errOf(A, "insert into public.categories (company_id, id, name) values ($1, 'cat_y', 'Y')", [co])), "reactivada: vuelve a guardar");
+  ok((await q1(E, "select public.portal_disponible($1) v", [co]))[0].v === true, "reactivada: el portal vuelve a estar disponible");
+}
 console.log(`\n${pass} ok, ${fail} con error`);
 process.exit(fail ? 1 : 0);

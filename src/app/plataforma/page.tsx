@@ -127,6 +127,11 @@ function CompanyModal({ c, payments, onClose, onChanged }: { c: PlatformCompany;
               <Textarea value={acc.notes} onChange={(e) => setAcc({ ...acc, notes: e.target.value })} placeholder="Ej.: arregló pagar los 10 de cada mes" className="min-h-[60px]" />
             </Field>
           </div>
+          {(acc.status === "suspendida" || acc.status === "baja") && (
+            <p className="mt-3 rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-[13px] text-ink-2">
+              <b>Queda bloqueada:</b> su equipo ve un aviso en lugar del panel y sus comercios no pueden hacer pedidos. No se borra nada; al pasarla a activa vuelve todo.
+            </p>
+          )}
           <div className="mt-3 flex justify-end">
             <Button variant="primary" onClick={saveAcc} disabled={!dirty || busy}>
               Guardar cuenta

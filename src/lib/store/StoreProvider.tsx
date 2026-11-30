@@ -6,7 +6,7 @@ import type { Database, Settings } from "../domain/types.ts";
 import { LocalStorageRepository, type DataRepository } from "../data/repository.ts";
 import { useToast } from "@/components/ui/Toast";
 import { applySavedRevs, rowsFromDb, type Revs, type Rows } from "../cloud/mapping.ts";
-import { fetchDataVersion, loadCompany, myCompanies, saveChanges, type Membership } from "../cloud/repository.ts";
+import { AccountBlockedError, fetchDataVersion, loadCompany, myCompanies, saveChanges, type Membership } from "../cloud/repository.ts";
 import { cloudError, savedCompany, supabase, enterCloud } from "../cloud/supabase.ts";
 
 /** Datos de la cuenta cuando el panel trabaja contra Supabase. */
@@ -139,6 +139,7 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
   const [info, setInfo] = useState<Omit<CloudInfo, "pending" | "signOut" | "reload"> | null>(null);
   const [pending, setPending] = useState(0);
   const [fatal, setFatal] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<AccountBlockedError | null>(null);
   const dbRef = useRef<Database | null>(null);
   /** Última foto confirmada por el servidor, con la versión de cada fila. */
   const snapshot = useRef<{ rows: Rows; settings: Settings; revs: Revs } | null>(null);
@@ -191,7 +192,9 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
         setInfo({ companyId: chosen.companyId, companyName: chosen.companyName, role: chosen.role, email: user.email ?? "" });
         setBoth(loaded.db);
       } catch (e) {
-        if (!cancelled) setFatal(cloudError(e));
+        if (cancelled) return;
+        if (e instanceof AccountBlockedError) setBlocked(e);
+        else setFatal(cloudError(e));
       }
     })();
     return () => {
@@ -299,8 +302,9 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
         snapshot.current = { rows: fresh.rows, settings: structuredClone(fresh.db.settings), revs: fresh.revs };
         versionRef.current = fresh.dataVersion;
         setBoth(fresh.db);
-      } catch {
-        /* se reintenta en el próximo ciclo */
+      } catch (e) {
+        if (e instanceof AccountBlockedError) setBlocked(e);
+        /* si no, se reintenta en el próximo ciclo */
       } finally {
         busy = false;
       }
@@ -347,6 +351,33 @@ export function CloudStoreProvider({ children }: { children: React.ReactNode }) 
     [db, info, mutate, unavailable, pending, signOut, reloadNow],
   );
 
+  if (blocked) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-2 p-6 text-center">
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-warn-soft text-xl text-warn">!</span>
+        <p className="text-base font-semibold">{blocked.status === "baja" ? "Esta cuenta está dada de baja" : "Esta cuenta está suspendida"}</p>
+        <p className="max-w-md text-sm text-ink-3">
+          Mientras tanto no se puede usar el panel y tus clientes no pueden hacer pedidos por la tienda. Tus datos siguen guardados y vuelven tal cual en cuanto se reactive la cuenta.
+          Para reactivarla, comunicate con quien te dio de alta en Distribuidora Inteligente.
+        </p>
+        <div className="mt-2 flex gap-2">
+          <button onClick={() => window.location.reload()} className="h-9 rounded-lg bg-accent px-4 text-sm font-medium text-white">
+            Volver a intentar
+          </button>
+          <button
+            onClick={async () => {
+              sessionStorage.removeItem("dc-plataforma");
+              await supabase().auth.signOut();
+              window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/ingresar/`);
+            }}
+            className="h-9 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink-2"
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (fatal) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-2 p-6 text-center">
