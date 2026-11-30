@@ -16,7 +16,11 @@ function DataProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const panel = /^\/(admin|imprimir)(\/|$)/.test(pathname);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    // La app arrancó: la recuperación de versión vieja (layout) ya no hace falta.
+    (window as unknown as { __diListo?: boolean }).__diListo = true;
+  }, []);
   if (!mounted) {
     // Hasta saber de dónde vienen los datos no se muestra nada (evita ver un instante la demo).
     return (
