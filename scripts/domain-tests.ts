@@ -18,6 +18,7 @@ import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } fro
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
 import { normalize, parseBackup } from "../src/lib/data/repository.ts";
 import { orderCode, round2 } from "../src/lib/utils/format.ts";
+import { waLink, waNumber } from "../src/lib/utils/phone.ts";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -336,6 +337,14 @@ console.log("Importación de clientes (CSV)");
   ok(rt.rows.every((x) => x.action === "actualizar" && x.changes.length === 0), "exportar e importar clientes sin cambios no modifica nada");
 }
 ok(toCSV(["a", "b"], [["x;y", 1.5]]) === '﻿a;b\r\n"x;y";1,5', "CSV con ; y coma decimal");
+
+console.log("\nContacto desde el portal (WhatsApp)");
+ok(waNumber("11 5555-0101") === "5491155550101", "número local con código de área");
+ok(waNumber("011 15 5555-0101") === "5491155550101", "con 0 y 15");
+ok(waNumber("+54 11 5555-0101") === "5491155550101", "con +54 sin 9");
+ok(waNumber("351 15 555-0101") === "5493515550101", "código de área de 3 dígitos con 15");
+ok(waNumber("123") === "" && waLink("", "hola") === "", "un número incompleto no arma enlace");
+ok(waLink("11 5555-0101", "Hola, soy de X") === "https://wa.me/5491155550101?text=Hola%2C%20soy%20de%20X", "el texto va escrito, lo envía el comercio");
 
 console.log(failed ? `\n${failed} FALLAS` : "\nTodo OK");
 process.exit(failed ? 1 : 0);

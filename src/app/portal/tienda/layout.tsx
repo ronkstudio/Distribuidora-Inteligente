@@ -8,6 +8,7 @@ import { Logo } from "@/components/Logo";
 import { PortalProvider, usePortal } from "@/components/portal/PortalContext";
 import { CloudPortalBackend, DemoPortalBackend, usePortalActions } from "@/components/portal/PortalBackend";
 import { InstallPrompt } from "@/components/portal/InstallPrompt";
+import { ContactButton } from "@/components/portal/ContactButton";
 import { cx } from "@/components/ui/primitives";
 import { fmtMoney } from "@/lib/utils/format";
 
@@ -52,6 +53,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ContactButton />
             <Link href={link(`/carrito`)} className="relative flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-white hover:bg-accent-hover">
               <ShoppingCart className="h-4 w-4" />
               <span className="tabular hidden sm:inline">{fmtMoney(total)}</span>

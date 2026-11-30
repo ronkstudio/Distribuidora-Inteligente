@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { EmptyState, cx } from "@/components/ui/primitives";
 import { CLIENT_CANCELLABLE } from "@/lib/services/orders";
 import { usePortalActions } from "@/components/portal/PortalBackend";
+import { ContactButton } from "@/components/portal/ContactButton";
 import type { PortalOrder } from "@/lib/services/portal";
 import { fmtDateTime, fmtMoney, orderCode } from "@/lib/utils/format";
 
@@ -121,6 +122,7 @@ function MyOrders() {
                       Cancelar pedido
                     </button>
                   )}
+                  <ContactButton variant="link" subject={`Sobre el pedido ${orderCode(o.number)}.`} />
                 </div>
               </div>
             )}

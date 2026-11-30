@@ -137,7 +137,7 @@ export default function SettingsPage() {
               <Field label="Teléfono" required error={touched ? bizErr.phone : undefined}>
                 <Input value={biz.phone} onChange={(e) => setBiz({ ...biz, phone: e.target.value })} />
               </Field>
-              <Field label="WhatsApp de ventas">
+              <Field label="WhatsApp de ventas" hint="Con código de área, ej.: 11 5555-0101. Los comercios lo ven en su portal para escribirte.">
                 <Input value={biz.whatsapp} onChange={(e) => setBiz({ ...biz, whatsapp: e.target.value })} />
               </Field>
               <Field label="Email" error={touched ? bizErr.email : undefined}>
