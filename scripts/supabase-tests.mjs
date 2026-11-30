@@ -297,5 +297,31 @@ ok((await as(B, () => db.query("select count(*)::int n from storage.objects wher
 ok((await as(E, () => db.query("select count(*)::int n from storage.objects"))).rows[0].n === 0, "un comercio no ve los adjuntos");
 ok((await as(F, () => db.query("delete from storage.objects where bucket_id = 'adjuntos'"))).affectedRows === 0, "depósito no borra adjuntos");
 
+
+// --- Empezar de cero (migración 7) ---
+{
+  const co = (await db.query("select id from public.companies where slug = 'uno'")).rows[0].id;
+  await db.query(`update public.companies set settings = settings || '{"email":"ventas@distribuidoracentral.demo.local","phone":"11 4000-1234","address":"Calle Real 1","dataVersion":3}'::jsonb where id = $1`, [co]);
+  const before = (await db.query("select (select count(*)::int from public.orders where company_id = $1) o, (select count(*)::int from public.clients where company_id = $1) c, (select count(*)::int from public.company_members where company_id = $1) m, (select next_order_number from public.companies where id = $1) n", [co])).rows[0];
+  ok(await fails(F, "select public.empezar_de_cero($1)", [co]), "depósito no puede borrar los datos");
+  ok(await fails(B, "select public.empezar_de_cero($1)", [co]), "nadie de otra distribuidora puede borrarlos");
+  ok(before.o > 0 && before.c > 0, `había datos para borrar (${before.o} pedidos, ${before.c} comercios)`);
+  ok(!(await errOf(A, "select public.empezar_de_cero($1)", [co])), "el dueño empieza de cero");
+  const after = (await db.query(`select
+      (select count(*)::int from public.orders where company_id = $1) + (select count(*)::int from public.clients where company_id = $1)
+    + (select count(*)::int from public.products where company_id = $1) + (select count(*)::int from public.payments where company_id = $1)
+    + (select count(*)::int from public.inventory_movements where company_id = $1) + (select count(*)::int from public.categories where company_id = $1)
+    + (select count(*)::int from public.client_members where company_id = $1) as resto,
+      (select count(*)::int from public.price_lists where company_id = $1) listas,
+      (select count(*)::int from public.audit_log where company_id = $1) hist,
+      (select count(*)::int from public.company_members where company_id = $1) m,
+      (select next_order_number from public.companies where id = $1) n,
+      (select settings from public.companies where id = $1) s`, [co])).rows[0];
+  ok(after.resto === 0, "no quedan pedidos, comercios, productos, cobros, movimientos ni accesos al portal");
+  ok(after.listas === 1 && after.hist === 1, "queda la lista general y una sola línea de historial que lo cuenta");
+  ok(after.m === before.m, "el equipo se conserva");
+  ok(after.n >= before.n, "la numeración de pedidos no vuelve atrás");
+  ok(after.s.email === "" && after.s.phone === "" && after.s.address === "Calle Real 1" && !("dataVersion" in after.s), "se vacían solo los datos de contacto de ejemplo");
+}
 console.log(`\n${pass} ok, ${fail} con error`);
 process.exit(fail ? 1 : 0);

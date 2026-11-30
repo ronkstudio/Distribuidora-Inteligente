@@ -28,7 +28,7 @@ function ProductsPage() {
   const [historyOf, setHistoryOf] = useState<Product | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [bulkPrice, setBulkPrice] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(sp.get("importar") === "1");
   const showCost = db.settings.display.showCostInProducts;
   const catName = (id: string) => db.categories.find((c) => c.id === id)?.name ?? "—";
 

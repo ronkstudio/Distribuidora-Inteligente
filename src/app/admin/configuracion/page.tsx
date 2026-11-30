@@ -4,6 +4,7 @@ import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw
 import { useRef, useState } from "react";
 import { DeliveryZonesCard } from "@/components/DeliveryZonesCard";
 import { TeamCard } from "@/components/TeamCard";
+import { StartFromScratchButton } from "@/components/OnboardingCard";
 import { Logo } from "@/components/Logo";
 import { useConfirm } from "@/components/ui/Modal";
 import { Button, Card, CardHeader, DemoNotice, Field, Input, PageHeader, Select, Toggle } from "@/components/ui/primitives";
@@ -164,7 +165,9 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <DeliveryZonesCard />
+        <div id="zonas" className="scroll-mt-20">
+          <DeliveryZonesCard />
+        </div>
 
         <Card padded={false}>
           <CardHeader title="Pedidos" subtitle="Reglas de revisión y stock" />
@@ -299,9 +302,12 @@ export default function SettingsPage() {
               <p className="text-[13px] text-ink-3">
                 {db.orders.length} pedidos · {db.products.length} productos · {db.clients.length} clientes · {db.movements.length} movimientos · {db.audit.length} eventos
               </p>
-              <Button icon={<Download className="h-4 w-4" />} onClick={exportJson}>
-                Exportar respaldo (JSON)
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button icon={<Download className="h-4 w-4" />} onClick={exportJson}>
+                  Exportar respaldo (JSON)
+                </Button>
+                {cloud.role === "dueno" && <StartFromScratchButton />}
+              </div>
             </div>
           ) : (
           <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-center">

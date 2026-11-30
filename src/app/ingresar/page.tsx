@@ -51,7 +51,7 @@ export default function Ingresar() {
   const [error, setError] = useState("");
   const [companies, setCompanies] = useState<Membership[]>([]);
   const [name, setName] = useState("");
-  const [sample, setSample] = useState(true);
+  const [sample, setSample] = useState(false);
   const [inviteToken] = useState(readInviteToken);
   const [invite, setInvite] = useState<InviteInfo | null>(null);
 
@@ -158,6 +158,9 @@ export default function Ingresar() {
       const db = sample
         ? createSeedDatabase()
         : createEmptyDatabase({ businessName: n, address: "", phone: "", email: userEmail, contactName: "", whatsapp: "" });
+      // Con ejemplos, los productos y clientes son de muestra, pero el contacto es el tuyo:
+      // los comercios nunca ven el teléfono ni el email de la demo.
+      if (sample) Object.assign(db.settings, { address: "", phone: "", whatsapp: "", contactName: "", email: userEmail });
       db.settings.businessName = n;
       if (!sample) db.settings.orders.nextOrderNumber = 1001;
       await uploadInitial(companyId as string, db);
@@ -282,8 +285,8 @@ export default function Ingresar() {
               </Field>
               <div className="grid gap-2">
                 {[
-                  { v: true, icon: Sparkles, t: "Con datos de ejemplo", d: "Productos, clientes y pedidos de muestra para probar. Los podés borrar después." },
-                  { v: false, icon: Database, t: "Vacía", d: "Empezás cargando o importando tus productos y clientes." },
+                  { v: false, icon: Database, t: "Vacía (recomendado)", d: "Te guiamos para cargar o importar desde Excel tus productos y clientes." },
+                  { v: true, icon: Sparkles, t: "Con datos de ejemplo", d: "Productos, clientes y pedidos de muestra para probar. Los borrás con un botón cuando quieras." },
                 ].map((o) => (
                   <button
                     key={o.t}

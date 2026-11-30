@@ -26,6 +26,8 @@ Se aplican en orden (SQL Editor → New query → pegar y ejecutar). Todas ya es
 | `20261201000000_equipo_y_permisos.sql` | Roles (dueño, administración, depósito, chofer) aplicados en la base, invitaciones por enlace, siempre al menos un dueño |
 | `20261202000000_guardado_atomico.sql` | Versión por fila y `guardar_cambios`: cada acción se guarda entera o nada, y si otra persona cambió lo mismo se rechaza en vez de pisar |
 | `20261203000000_archivos.sql` | Storage: fotos de productos (bucket público `productos`) y adjuntos de pedidos (bucket privado `adjuntos`), cada uno en la carpeta de su distribuidora |
+| `20261204000000_portal_contacto.sql` | La tienda de cada comercio recibe dirección, responsable y horario de la distribuidora (ficha de Contacto) |
+| `20261205000000_empezar_de_cero.sql` | `empezar_de_cero`: el dueño borra productos, clientes, pedidos e historial (por ejemplo los de muestra) y conserva equipo y configuración |
 
 ## Funciones disponibles
 
@@ -37,6 +39,7 @@ Se aplican en orden (SQL Editor → New query → pegar y ejecutar). Todas ya es
 | `invitar_miembro(empresa, email, rol)` | Dueño | Crea una invitación (enlace, 7 días, solo para ese email) |
 | `ver_invitacion(token)` / `aceptar_invitacion(token)` | Invitado | Ver a qué lo invitan / sumarse al equipo |
 | `cortar_acceso_portal(empresa, cliente, token nuevo)` | Administración | Enlace nuevo para el comercio y fuera los celulares que ya entraron |
+| `empezar_de_cero(empresa)` | Dueño | Borra todos los datos de trabajo; vacía el contacto de ejemplo; la numeración de pedidos sigue |
 | `portal_unirse(token)` | Comercio | Abre el enlace de su distribuidora |
 | `portal_tienda(empresa, cliente)` | Comercio | Catálogo con sus precios, sus pedidos y cobros (sin costos ni stock exacto) |
 | `portal_crear_pedido(...)` / `portal_cancelar_pedido(...)` | Comercio | Pedido con precios calculados en el servidor / cancelar si no fue confirmado |

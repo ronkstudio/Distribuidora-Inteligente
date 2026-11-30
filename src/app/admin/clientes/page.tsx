@@ -21,7 +21,7 @@ function ClientsPage() {
   const [list, setList] = useState("");
   const [state, setState] = useState("activos");
   const [formOpen, setFormOpen] = useState(sp.get("nuevo") === "1");
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(sp.get("importar") === "1");
 
   const rows = useMemo(() => {
     const t = norm(q);

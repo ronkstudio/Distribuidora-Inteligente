@@ -110,6 +110,12 @@ export async function revokePortalAccess(companyId: string, clientId: string, ne
   if (error) throw error;
 }
 
+/** Borra productos, clientes, pedidos, cobros, listas e historial (solo el dueño). Conserva equipo y configuración. */
+export async function startFromScratch(companyId: string) {
+  const { error } = await supabase().rpc("empezar_de_cero", { p_company: companyId });
+  if (error) throw error;
+}
+
 export async function countPortalAccess(companyId: string, clientId: string) {
   const { count, error } = await supabase().from("client_members").select("user_id", { count: "exact", head: true }).eq("company_id", companyId).eq("client_id", clientId);
   if (error) throw error;
