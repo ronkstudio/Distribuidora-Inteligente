@@ -245,6 +245,8 @@ export interface Settings {
   whatsapp: string;
   /** Horario de atención, texto libre (se muestra en el portal). */
   hours?: string;
+  /** Horario por día, de lunes a domingo (ver services/schedule). `hours` es su resumen. */
+  schedule?: { open: boolean; ranges: { from: string; to: string }[] }[];
   currency: "ARS";
   units: string[];
   display: {

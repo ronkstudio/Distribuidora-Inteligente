@@ -92,7 +92,11 @@ function ContactSheet({ subject }: { subject?: string }) {
         )}
         {b.hours && (
           <InfoRow icon={<Clock className="h-4 w-4" />} label="Horario de atención">
-            {b.hours}
+            {b.hours.split(" · ").map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
           </InfoRow>
         )}
         {view.delivery && (

@@ -18,6 +18,7 @@ import { CSV_COLUMNS, applyImport, catalogCsvRows, parseNumber, planImport } fro
 import { clientAccount, deletePayment, receivables, registerPayment } from "../src/lib/services/accounts.ts";
 import { normalize, parseBackup } from "../src/lib/data/repository.ts";
 import { orderCode, round2 } from "../src/lib/utils/format.ts";
+import { defaultSchedule, normalizeSchedule, scheduleErrors, scheduleSummary } from "../src/lib/services/schedule.ts";
 import { waLink, waNumber } from "../src/lib/utils/phone.ts";
 
 let failed = 0;
@@ -345,6 +346,22 @@ ok(waNumber("+54 11 5555-0101") === "5491155550101", "con +54 sin 9");
 ok(waNumber("351 15 555-0101") === "5493515550101", "código de área de 3 dígitos con 15");
 ok(waNumber("123") === "" && waLink("", "hola") === "", "un número incompleto no arma enlace");
 ok(waLink("11 5555-0101", "Hola, soy de X") === "https://wa.me/5491155550101?text=Hola%2C%20soy%20de%20X", "el texto va escrito, lo envía el comercio");
+
+console.log("\nHorario de atención por día");
+{
+  const s = defaultSchedule();
+  ok(scheduleSummary(s) === "Lun a vie 8 a 17 h · Sáb 8 a 13 h · Dom cerrado", "resumen agrupando días iguales");
+  s[0].ranges = [{ from: "08:00", to: "13:00" }, { from: "16:30", to: "20:00" }];
+  for (let i = 1; i < 5; i++) s[i] = structuredClone(s[0]);
+  s[5] = { open: false, ranges: [] };
+  ok(scheduleSummary(s) === "Lun a vie 8 a 13 y 16:30 a 20 h · Sáb y dom cerrado", "horario cortado y fin de semana cerrado");
+  s[2] = { open: true, ranges: [{ from: "09:00", to: "12:00" }] };
+  ok(scheduleSummary(s).startsWith("Lun y mar 8 a 13 y 16:30 a 20 h · Mié 9 a 12 h · Jue y vie"), "un día distinto corta el grupo");
+  ok(scheduleErrors([{ open: true, ranges: [{ from: "13:00", to: "08:00" }] }, ...defaultSchedule().slice(1)])[0] !== "", "cierre antes de apertura es error");
+  ok(scheduleErrors([{ open: true, ranges: [{ from: "08:00", to: "13:00" }, { from: "12:00", to: "18:00" }] }, ...defaultSchedule().slice(1)])[0] !== "", "tramos superpuestos es error");
+  ok(scheduleSummary(Array.from({ length: 7 }, () => ({ open: false, ranges: [] }))) === "", "todo cerrado no muestra horario");
+  ok(normalizeSchedule("lunes a viernes") === null && normalizeSchedule(defaultSchedule())?.length === 7, "lo guardado se valida al leer");
+}
 
 console.log(failed ? `\n${failed} FALLAS` : "\nTodo OK");
 process.exit(failed ? 1 : 0);

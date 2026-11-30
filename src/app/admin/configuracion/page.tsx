@@ -4,6 +4,8 @@ import { Check, Database as DbIcon, Download, ImagePlus, Pencil, Plus, RotateCcw
 import { useRef, useState } from "react";
 import { DeliveryZonesCard } from "@/components/DeliveryZonesCard";
 import { TeamCard } from "@/components/TeamCard";
+import { ScheduleEditor } from "@/components/ScheduleEditor";
+import { defaultSchedule, normalizeSchedule, scheduleErrors, scheduleSummary, type WeekSchedule } from "@/lib/services/schedule";
 import { StartFromScratchButton } from "@/components/OnboardingCard";
 import { Logo } from "@/components/Logo";
 import { useConfirm } from "@/components/ui/Modal";
@@ -49,8 +51,12 @@ export default function SettingsPage() {
     email: db.settings.email,
     contactName: db.settings.contactName,
     whatsapp: db.settings.whatsapp,
-    hours: db.settings.hours ?? "",
   }));
+  const savedSchedule = normalizeSchedule(db.settings.schedule);
+  const [schedule, setSchedule] = useState<WeekSchedule>(() => savedSchedule ?? defaultSchedule());
+  /** Sin horario guardado, el de ejemplo no se publica hasta que se toque. */
+  const [scheduleTouched, setScheduleTouched] = useState(false);
+  const scheduleDirty = (savedSchedule || scheduleTouched) && JSON.stringify(schedule) !== JSON.stringify(savedSchedule);
   const [touched, setTouched] = useState(false);
   const [newCat, setNewCat] = useState("");
   const [editCat, setEditCat] = useState<{ id: string; name: string } | null>(null);
@@ -61,13 +67,18 @@ export default function SettingsPage() {
   if (!biz.businessName.trim()) bizErr.businessName = "Ingresá el nombre comercial";
   if (biz.email && !EMAIL_RE.test(biz.email)) bizErr.email = "Email inválido";
   if (!biz.phone.trim()) bizErr.phone = "Ingresá un teléfono";
-  const dirty = (Object.keys(biz) as (keyof typeof biz)[]).some((k) => biz[k] !== (db.settings[k] ?? ""));
+  if (scheduleErrors(schedule).some(Boolean)) bizErr.schedule = "Revisá el horario";
+  const dirty = (Object.keys(biz) as (keyof typeof biz)[]).some((k) => biz[k] !== (db.settings[k] ?? "")) || !!scheduleDirty;
 
   const saveBiz = () => {
     setTouched(true);
     if (Object.keys(bizErr).length) return;
     mutate((d) => {
       Object.assign(d.settings, biz, { businessName: biz.businessName.trim() });
+      if (savedSchedule || scheduleTouched) {
+        d.settings.schedule = schedule;
+        d.settings.hours = scheduleSummary(schedule);
+      }
       logAudit(d, "configuracion", "modificacion", "Datos de la distribuidora actualizados");
     }, "Datos guardados");
   };
@@ -148,8 +159,14 @@ export default function SettingsPage() {
               <Field label="Responsable / administrador">
                 <Input value={biz.contactName} onChange={(e) => setBiz({ ...biz, contactName: e.target.value })} />
               </Field>
-              <Field label="Horario de atención" hint="Lo ven los comercios en Contacto." className="sm:col-span-2">
-                <Input value={biz.hours} placeholder="Ej.: lunes a viernes de 8 a 17, sábados de 8 a 12" onChange={(e) => setBiz({ ...biz, hours: e.target.value })} />
+              <Field label="Horario de atención" hint={scheduleSummary(schedule) ? `Tus clientes lo ven así en Contacto: ${scheduleSummary(schedule)}` : "Tus clientes lo ven en Contacto."} error={touched ? bizErr.schedule : undefined} className="sm:col-span-2">
+                <ScheduleEditor
+                  value={schedule}
+                  onChange={(v) => {
+                    setSchedule(v);
+                    setScheduleTouched(true);
+                  }}
+                />
               </Field>
               <Field label="Moneda" hint="Pesos argentinos. Multimoneda no incluida en esta versión.">
                 <Select value="ARS" disabled>
@@ -371,7 +388,7 @@ export default function SettingsPage() {
                   });
                   if (ok) {
                     reset();
-                    setBiz({ businessName: "Distribuidora Central", address: "", phone: "", email: "", contactName: "", whatsapp: "", hours: "" });
+                    setBiz({ businessName: "Distribuidora Central", address: "", phone: "", email: "", contactName: "", whatsapp: "" });
                     location.reload();
                   }
                 }}
